@@ -6,6 +6,10 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
+    suboxide = {
+      url = "github:ein-shved/suboxide/vibes";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     api-key-generator = {
       url = "git+file:///home/shved/Projects/rust/api-key-generator";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -76,6 +80,7 @@
         nix-index-database.nixosModules.nix-index
         nixos-generators.nixosModules.all-formats
         disco.nixosModules.default
+        flake-inputs.suboxide.nixosModules.default
         flake-inputs.api-key-generator.nixosModules.default
 
         {

@@ -45,7 +45,7 @@ in
           timeout = 240; # 20 minutes
         };
       }
-    ) {} drives;
+    ) { } drives;
 
   # When transmission is seeding - it keeps drives busy, so schedule it to
   # disable seeding at night.

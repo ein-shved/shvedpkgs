@@ -9,6 +9,7 @@ import requests
 ORIGIN = "https://home.shved.org"
 PORTAL = ORIGIN + "/keys/"
 AUTH = ORIGIN + "/auth"
+MUSIC_DOMAIN = "music.shved.org"
 
 
 def session():
@@ -35,22 +36,37 @@ def login(username):
     return client
 
 
-def music(key, method, **extra):
-    return requests.get(
-        "http://127.0.0.1:4040/rest/" + method,
-        params={
-            "apiKey": key,
-            "f": "json",
-            "v": "1.16.1",
-            "c": "nas-integration",
-            **extra,
-        },
+def music(key, method, port=443, **extra):
+    origin = "https://" + MUSIC_DOMAIN
+    if port != 443:
+        origin += f":{port}"
+    params = {
+        "f": "json",
+        "v": "1.16.1",
+        "c": "nas-integration",
+        **extra,
+    }
+    if key is not None:
+        params["apiKey"] = key
+    return session().get(
+        origin + "/rest/" + method,
+        params=params,
         timeout=30,
     )
 
 
 internal = session().get(ORIGIN + "/internal/authelia/authz", timeout=30)
 assert internal.status_code == 404
+
+redirect = session().get(
+    "http://" + MUSIC_DOMAIN + "/rest/ping?f=json",
+    allow_redirects=False,
+    timeout=30,
+)
+assert redirect.status_code in (301, 308)
+assert redirect.headers["Location"] == (
+    "https://" + MUSIC_DOMAIN + "/rest/ping?f=json"
+)
 
 anonymous = session().get(PORTAL, allow_redirects=False, timeout=30)
 assert anonymous.status_code == 302, anonymous.text
@@ -86,6 +102,10 @@ response = resident.post(
 assert response.status_code == 200, response.text
 key = re.search(r'value="([0-9a-f]{64})"', response.text).group(1)
 assert music(key, "ping").json()["subsonic-response"]["status"] == "ok"
+assert music(key, "ping", port=8443).json()["subsonic-response"][
+    "status"
+] == "ok"
+assert music(None, "ping").json()["subsonic-response"]["status"] == "failed"
 assert music("invalid-key", "ping").json()["subsonic-response"][
     "status"
 ] == "failed"

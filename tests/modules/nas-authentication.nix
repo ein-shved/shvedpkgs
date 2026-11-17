@@ -28,7 +28,7 @@ testers.runNixOSTest {
         basicConstraints=critical,CA:FALSE
         keyUsage=critical,digitalSignature,keyEncipherment
         extendedKeyUsage=serverAuth
-        subjectAltName=DNS:home.shved.org
+        subjectAltName=DNS:home.shved.org,DNS:music.shved.org
         EOF
         ${lib.getExe pkgs.openssl} x509 -req -in server.csr \
           -CA "$out/ca.pem" -CAkey ca.key -CAcreateserial \
@@ -56,7 +56,7 @@ testers.runNixOSTest {
         humanName = "NAS Resident";
         mail = "resident@example.test";
       };
-      networking.extraHosts = "127.0.0.1 home.shved.org";
+      networking.extraHosts = "127.0.0.1 home.shved.org music.shved.org";
       services.mediaStore = "/media";
       users.groups.navidrome = { };
       users.users.navidrome = {
@@ -77,11 +77,14 @@ testers.runNixOSTest {
       security.pki.certificateFiles = [ "${tls}/ca.pem" ];
       security.acme.certs = lib.mkForce { };
       users.groups.acme = { };
-      services.nginx.virtualHosts."home.shved.org" = {
+      services.nginx.virtualHosts = lib.genAttrs [
+        "home.shved.org"
+        "music.shved.org"
+      ] (_: {
         useACMEHost = lib.mkForce null;
         sslCertificate = "/run/test-tls/cert.pem";
         sslCertificateKey = "/run/test-tls/key.pem";
-      };
+      });
       systemd.services.test-tls = {
         requiredBy = [ "nginx.service" ];
         before = [ "nginx.service" ];
@@ -239,7 +242,7 @@ testers.runNixOSTest {
     assert "/keys/auth/login" in redirect, redirect
     assert machine.succeed(checksum) == original
     response = machine.succeed(
-        "curl -fsSG http://127.0.0.1:4040/rest/ping "
+        "curl -fsSG https://music.shved.org/rest/ping "
         "--data-urlencode apiKey@/tmp/nas-portal-key "
         "--data f=json --data v=1.16.1 --data c=nas-integration"
     )
