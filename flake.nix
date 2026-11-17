@@ -6,6 +6,10 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
+    suboxide = {
+      url = "github:ein-shved/suboxide/vibes";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     agenix = {
       url = "github:ryantm/agenix";
       inputs = {
@@ -72,6 +76,7 @@
         nix-index-database.nixosModules.nix-index
         nixos-generators.nixosModules.all-formats
         disco.nixosModules.default
+        flake-inputs.suboxide.nixosModules.default
 
         {
           nixpkgs.overlays = [

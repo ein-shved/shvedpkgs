@@ -44,6 +44,7 @@ let
     ./modules/printing3d.nix
     ./modules/transmission.nix
     ./modules/transmission-disabled.nix
+    ./modules/suboxide.nix
     ./pkgs/specd.nix
     ./pkgs/specd-bootstrap.nix
     ./pkgs/nixos-cli.nix

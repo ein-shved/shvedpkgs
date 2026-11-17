@@ -45,7 +45,7 @@ in
           timeout = 240; # 20 minutes
         };
       }
-    ) {} drives;
+    ) { } drives;
 
   # When transmission is seeding - it keeps drives busy, so schedule it to
   # disable seeding at night.
@@ -85,6 +85,12 @@ in
   };
 
   services.mediaStore = "/media";
+  services.nginx.virtualHosts = lib.mkIf (config.hardware.isNas && config.services.suboxide.enable) {
+    "music.shved.org".extraConfig = lib.mkForce ''
+      allow 192.168.92.0/24;
+      deny all;
+    '';
+  };
 
   # This option defines the first version of NixOS you have installed on this particular machine,
   # and is used to maintain compatibility with application data (e.g. databases) created on older NixOS versions.

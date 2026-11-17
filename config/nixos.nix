@@ -44,6 +44,7 @@
     ./services/nas/ftp
     ./services/nas/upnp
     ./services/navidrome
+    ./services/suboxide
     ./services/networking/firewall.nix
     ./services/networking/ssh.nix
     ./services/printing
