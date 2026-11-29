@@ -90,7 +90,22 @@ lib: prev: {
           validationModules = (self.validationModules or [ ]) ++ validationModules;
           specialArgs = (self.specialArgs or { }) // specialArgs;
           prefix = (self.prefix or [ ]) ++ prefix;
-          hosts = (self.hosts or { }) // hosts;
+          hosts =
+            (self.hosts or { })
+            // lib.mapAttrs (
+              name: host:
+              let
+                inherited = self.hosts.${name} or { };
+              in
+              inherited
+              // host
+              // {
+                modules = (inherited.modules or [ ]) ++ (host.modules or [ ]);
+                configs = (inherited.configs or [ ]) ++ (host.configs or [ ]);
+                specialArgs = (inherited.specialArgs or { }) // (host.specialArgs or { });
+                prefix = (inherited.prefix or [ ]) ++ (host.prefix or [ ]);
+              }
+            ) hosts;
           checks = (self.checks or { }) // {
             ${extendedSelf.defaultSystem} = (self.checks.${extendedSelf.defaultSystem} or { }) // checks;
           };

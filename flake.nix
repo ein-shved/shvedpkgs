@@ -111,6 +111,7 @@
         generic usage:
 
         shvedpkgs.extend {
+          # Existing host names retain their configuration and add these entries.
           hosts = {
             newHost = {
               system = "aarch64-linux"; # "x86_64-linux" by default

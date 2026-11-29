@@ -55,7 +55,9 @@ let
           security.sudo.wheelNeedsPassword = false;
           user.name = "launcher";
         };
-        alpha = host "keyTarget" "old.example" { user.name = "old"; };
+        alpha = host "keyTarget" (lib.mkDefault "old.example") {
+          user.name = lib.mkDefault "old";
+        };
         keyTarget = host "key-host" "key.example" {
           user.name = "key-user";
           programs.nixos-cli.useSudo = false;
@@ -108,7 +110,9 @@ let
   finalHosts = final.nixosConfigurations;
   invalid = base.extend { hosts.bad = host "bad" "" { }; };
   deselected = final.extend {
-    hosts.controller = host "controller-static" null { programs.nixos-cli.enable = false; };
+    hosts.controller = host "controller-static" null {
+      programs.nixos-cli.enable = lib.mkForce false;
+    };
   };
   disabled = extensions.flake-inputs.nixpkgs.lib.nixosSystem {
     system = pkgs.stdenv.hostPlatform.system;
