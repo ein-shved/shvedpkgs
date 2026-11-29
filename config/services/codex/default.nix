@@ -21,6 +21,7 @@
           # Linux proxy mode needs a global native AF_UNIX grant.
           # Per-path socket rules do not restrict this grant.
           dangerously_allow_all_unix_sockets = true;
+          domains."*" = "allow";
         };
       };
       requirements.permissions.filesystem.deny_read = [
