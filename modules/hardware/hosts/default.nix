@@ -23,13 +23,6 @@
         default = false;
         type = lib.types.bool;
       };
-      isVpsClient = lib.mkOption {
-        description = ''
-          Whenether this host is attendend to interract with vps.
-        '';
-        default = false;
-        type = lib.types.bool;
-      };
       isGraphic = lib.mkOption {
         description = ''
           Whenether this host does not need graphics.
@@ -82,13 +75,6 @@
         default = [ ];
         type = lib.types.listOf lib.types.package;
       };
-      vpsClientPackages = lib.mkOption {
-        description = ''
-          Set of packages which enabled only when `hardware.isVpsClient` is enabled
-        '';
-        default = [ ];
-        type = lib.types.listOf lib.types.package;
-      };
     };
   };
 
@@ -100,7 +86,6 @@
         isDevelopment = config.hardware.isDevelopment;
         isNas = config.hardware.isNas;
         isVps = config.hardware.isVps;
-        isVpsClient = config.hardware.isVpsClient;
       })
     ];
     environment.systemPackages =
@@ -108,7 +93,6 @@
       ++ lib.optionals config.hardware.isLaptop config.environment.laptopPackages
       ++ lib.optionals config.hardware.isDevelopment config.environment.developmentPackages
       ++ lib.optionals config.hardware.isNas config.environment.nasPackages
-      ++ lib.optionals config.hardware.isVps config.environment.vpsPackages
-      ++ lib.optionals config.hardware.isVpsClient config.environment.vpsClientPackages;
+      ++ lib.optionals config.hardware.isVps config.environment.vpsPackages;
   };
 }

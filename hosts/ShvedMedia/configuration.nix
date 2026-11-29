@@ -16,7 +16,6 @@ in
 
   home.enable = true;
   hardware.isNas = true;
-  hardware.isVpsClient = true;
 
   # Use the systemd-boot EFI boot loader.
   boot.loader.systemd-boot.enable = true;

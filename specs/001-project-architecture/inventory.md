@@ -100,13 +100,11 @@ Current host roles:
 
 - `ShvedGaming`
   - desktop/gaming machine
-  - VPS client
   - gaming and 3D printing enabled
   - NVIDIA enabled
   - `system.stateVersion = "24.11"`
 - `ShvedMedia`
   - NAS/media server
-  - VPS client
   - media store at `/media`
   - drive standby via custom `hardware.drives`
   - Transmission night seeding throttling
@@ -145,7 +143,6 @@ Important modules:
     - `hardware.isLaptop`
     - `hardware.isNas`
     - `hardware.isVps`
-    - `hardware.isVpsClient`
     - `hardware.needGraphic`
     - `hardware.development`
   - Defines package buckets:
@@ -161,8 +158,7 @@ Important modules:
     - `developmentPackages` when `hardware.development` is true
     - `nasPackages` when `hardware.isNas` is true
     - `vpsPackages` when `hardware.isVps` is true
-  - Adds overlay flags into `pkgs`: `isLaptop`, `isNas`, `isVps`, and
-    `isVpsClient`.
+  - Adds overlay flags into `pkgs`: `isLaptop`, `isNas`, and `isVps`.
 - `modules/hardware/monitors/default.nix`
   - Defines monitor metadata used by desktop modules.
 - `modules/hardware/hdparm/default.nix`
