@@ -2,11 +2,10 @@
   pkgs,
   pkgsUnstable,
   config,
-  lib,
   ...
 }:
 {
-  config = lib.mkIf (!config.hardware.isVps) {
+  config = {
     environment.systemPackages = with pkgs; [
       (if config.hardware.isDevelopment then vim-configured else vim-configured-nodev)
     ];

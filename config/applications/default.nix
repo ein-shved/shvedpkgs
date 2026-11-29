@@ -1,36 +1,20 @@
 {
   pkgs,
-  config,
-  lib,
   ...
 }:
-let
-  leanVps = config.hardware.isVps && !config.hardware.isGraphic;
-in
 {
   config = {
-    environment.systemPackages =
-      with pkgs;
-      [
-        ascii
-        bash-completion
-        killall
-        nixos-option
-        psmisc
-        screen
-        tcpdump
-        unzip
-        wget
-        zstd
-      ]
-      ++ lib.optionals (!leanVps) [
-        binutils
-        cifs-utils
-        dhcps
-        minicom
-        sshfs
-        usbutils
-      ];
+    environment.systemPackages = with pkgs; [
+      ascii
+      bash-completion
+      killall
+      psmisc
+      screen
+      tcpdump
+      unzip
+      wget
+      zstd
+    ];
 
     environment.graphicPackages = with pkgs; [
       cdrkit
@@ -64,6 +48,8 @@ in
     environment.developmentPackages = with pkgs; [
       android-tools
       bear
+      binutils
+      dhcps
       docker
       dowork
       esp-config
@@ -75,12 +61,15 @@ in
       man
       man-pages
       man-pages-posix
+      minicom
       niv
       nix-tree
       nixpkgs-review
       shunit2
       specd
+      sshfs
       stdmanpages
+      usbutils
     ];
   };
 }

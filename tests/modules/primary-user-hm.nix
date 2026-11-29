@@ -243,31 +243,36 @@ let
     ) (gitPackages host);
   developmentTools =
     host: with host.pkgs; [
+      binutils
+      dhcps
       file
       inotify-tools
       jq
+      minicom
+      sshfs
       stdmanpages
+      usbutils
     ];
   hasDevelopmentTools =
     expected: host:
     builtins.all (
       pkg: builtins.elem (toString pkg) (map toString host.config.environment.systemPackages) == expected
     ) (developmentTools host);
-  repoHeadlessVps = mkRepo [
+  repoHeadlessServer = mkRepo [
     {
       user.name = "alice";
-      hardware.isVps = true;
-      services.gerrit.serverId = "test-vps-server";
+      services.gerrit.enable = true;
+      services.gerrit.serverId = "test-server";
     }
   ];
-  repoGraphicalVps = repoActive [
+  repoGraphicalServer = repoActive [
     {
-      hardware.isVps = true;
+      services.gerrit.enable = true;
       hardware.isGraphic = true;
-      services.gerrit.serverId = "test-graphical-vps-server";
+      services.gerrit.serverId = "test-graphical-server";
     }
   ];
-  repoDevelopmentVps = repoHeadlessVps.extendModules {
+  repoDevelopmentServer = repoHeadlessServer.extendModules {
     modules = [
       {
         hardware.isDevelopment = true;
@@ -275,10 +280,10 @@ let
       }
     ];
   };
-  repoDevelopmentVpsNoHome = repoHeadlessVps.extendModules {
+  repoDevelopmentServerNoHome = repoHeadlessServer.extendModules {
     modules = [ { hardware.isDevelopment = true; } ];
   };
-  repoVpsOverrides = repoHeadlessVps.extendModules {
+  repoServerOverrides = repoHeadlessServer.extendModules {
     modules = [
       {
         services.avahi.enable = lib.mkForce true;
@@ -295,7 +300,7 @@ let
       }
     ];
   };
-  vpsFeatures = cfg: [
+  serverFeatures = cfg: [
     cfg.services.cifsKeyutils.enable
   ];
   desktopFeatures = cfg: [
@@ -311,20 +316,10 @@ let
     cfg.xdg.sounds.enable
     cfg.fonts.fontconfig.enable
   ];
-  vpsPackages =
-    host: with host.pkgs; [
-      binutils
-      cifs-utils
-      dhcps
-      minicom
-      sshfs
-      usbutils
-    ];
-  hasVpsPackages =
+  hasCifsUtils =
     expected: host:
-    builtins.all (
-      pkg: builtins.elem (toString pkg) (map toString host.config.environment.systemPackages) == expected
-    ) (vpsPackages host);
+    builtins.elem (toString host.pkgs.cifs-utils) (map toString host.config.environment.systemPackages)
+    == expected;
   desktopPackages =
     host: with host.pkgs; [
       dconf
@@ -666,14 +661,14 @@ in
       hasNoGitPackages repoAccount
       && hasDevelopmentTools false repoAccount
       && repoAccount.config.home-manager.users == { };
-    developmentVpsManaged =
-      hasGitPackages repoDevelopmentVps
-      && hasDevelopmentTools true repoDevelopmentVps
-      && repoDevelopmentVps.config.hm.programs.git.enable;
-    developmentVpsWithoutHome =
-      hasGitPackages repoDevelopmentVpsNoHome
-      && hasDevelopmentTools true repoDevelopmentVpsNoHome
-      && repoDevelopmentVpsNoHome.config.home-manager.users == { };
+    developmentServerManaged =
+      hasGitPackages repoDevelopmentServer
+      && hasDevelopmentTools true repoDevelopmentServer
+      && repoDevelopmentServer.config.hm.programs.git.enable;
+    developmentServerWithoutHome =
+      hasGitPackages repoDevelopmentServerNoHome
+      && hasDevelopmentTools true repoDevelopmentServerNoHome
+      && repoDevelopmentServerNoHome.config.home-manager.users == { };
     nixCompletionsPreserved =
       builtins.all
         (
@@ -688,67 +683,64 @@ in
           repoAccount
           repoDevelopment
           repoDevelopmentNoHome
-          repoHeadlessVps
-          repoDevelopmentVps
-          repoDevelopmentVpsNoHome
+          repoHeadlessServer
+          repoDevelopmentServer
+          repoDevelopmentServerNoHome
         ];
   };
-  vpsChecks = {
+  serverChecks = {
     headless =
-      builtins.all (enabled: !enabled) (vpsFeatures repoHeadlessVps.config)
-      && builtins.all (enabled: !enabled) (desktopFeatures repoHeadlessVps.config)
-      && hasDesktopPackages false repoHeadlessVps
-      && hasVpsPackages false repoHeadlessVps
-      && repoHeadlessVps.config.services.avahi.nssmdns4
-      && repoHeadlessVps.config.services.avahi.openFirewall
-      && hasAvahiEffects false repoHeadlessVps
-      && !(repoHeadlessVps.config.environment.etc ? "request-key.conf")
-      && repoHeadlessVps.config.networking.networkmanager.enable
-      && repoHeadlessVps.config.services.gerrit.enable
-      && repoHeadlessVps.config.services.openssh.enable;
-    nonVpsPreserved =
-      builtins.all (enabled: enabled) (vpsFeatures repoPlain.config)
-      && hasVpsPackages true repoPlain
+      builtins.all (enabled: !enabled) (serverFeatures repoHeadlessServer.config)
+      && builtins.all (enabled: !enabled) (desktopFeatures repoHeadlessServer.config)
+      && hasDesktopPackages false repoHeadlessServer
+      && hasCifsUtils false repoHeadlessServer
+      && repoHeadlessServer.config.services.avahi.nssmdns4
+      && repoHeadlessServer.config.services.avahi.openFirewall
+      && hasAvahiEffects false repoHeadlessServer
+      && !(repoHeadlessServer.config.environment.etc ? "request-key.conf")
+      && repoHeadlessServer.config.networking.networkmanager.enable
+      && repoHeadlessServer.config.services.gerrit.enable
+      && repoHeadlessServer.config.services.openssh.enable;
+    headlessDefaults =
+      builtins.all (enabled: !enabled) (serverFeatures repoPlain.config)
+      && hasCifsUtils false repoPlain
       && builtins.all (enabled: !enabled) (desktopFeatures repoPlain.config)
       && hasDesktopPackages false repoPlain
       && hasAvahiEffects false repoPlain;
-    graphicalVpsPreserved =
-      builtins.all (enabled: enabled) (vpsFeatures repoGraphicalVps.config)
-      && hasVpsPackages true repoGraphicalVps
-      && builtins.all (enabled: enabled) (desktopFeatures repoGraphicalVps.config)
-      && hasDesktopPackages true repoGraphicalVps
-      && hasAvahiEffects true repoGraphicalVps
-      && repoGraphicalVps.config.hm.programs.kitty.enable
-      && repoGraphicalVps.config.hm.home.activationPackage.drvPath != "";
+    graphicalServer =
+      builtins.all (enabled: !enabled) (serverFeatures repoGraphicalServer.config)
+      && hasCifsUtils false repoGraphicalServer
+      && builtins.all (enabled: enabled) (desktopFeatures repoGraphicalServer.config)
+      && hasDesktopPackages true repoGraphicalServer
+      && hasAvahiEffects true repoGraphicalServer
+      && repoGraphicalServer.config.hm.programs.kitty.enable
+      && repoGraphicalServer.config.hm.home.activationPackage.drvPath != "";
     featureOverrides =
-      builtins.all (enabled: enabled) (vpsFeatures repoVpsOverrides.config)
-      && builtins.all (enabled: enabled) (desktopFeatures repoVpsOverrides.config)
-      && hasAvahiEffects true repoVpsOverrides;
+      builtins.all (enabled: enabled) (serverFeatures repoServerOverrides.config)
+      && hasCifsUtils true repoServerOverrides
+      && builtins.all (enabled: enabled) (desktopFeatures repoServerOverrides.config)
+      && hasAvahiEffects true repoServerOverrides;
   };
   editorChecks = {
-    nonVps =
+    defaultEditor =
       hasConfiguredEditor true repoPlain
       && hasConfiguredEditor true repoDevelopment
       && hasNeovideContribution true repoPlain
       && repoPlain.config.environment.variables.EDITOR == "vim"
       && repoDevelopment.config.environment.variables.EDITOR == "vim";
-    vps =
+    server =
       builtins.all
         (
           host:
-          hasConfiguredEditor false host
-          && hasNeovideContribution false host
-          && host.config.environment.variables.EDITOR == "nano"
-          && host.config.programs.nano.enable
-          && builtins.elem (toString host.config.programs.nano.package) (
-            map toString host.config.environment.systemPackages
-          )
+          hasConfiguredEditor true host
+          && hasNeovideContribution true host
+          && host.config.environment.variables.EDITOR == "vim"
         )
         [
-          repoHeadlessVps
-          repoGraphicalVps
-          repoDevelopmentVps
-          repoDevelopmentVpsNoHome
+          repoHeadlessServer
+          repoGraphicalServer
+          repoDevelopmentServer
+          repoDevelopmentServerNoHome
         ];
   };
   consumerChecks = {

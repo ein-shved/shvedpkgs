@@ -16,10 +16,15 @@ let
         git-autofixup
       ];
       developmentPackages = with host.pkgs; [
+        binutils
+        dhcps
         file
         inotify-tools
         jq
+        minicom
+        sshfs
         stdmanpages
+        usbutils
       ];
       desktopPackages = with host.pkgs; [
         dconf
@@ -28,14 +33,6 @@ let
         sound-theme-freedesktop
         starship
         (pass.withExtensions (exts: [ exts.pass-otp ]))
-      ];
-      vpsPackages = with host.pkgs; [
-        binutils
-        cifs-utils
-        dhcps
-        minicom
-        sshfs
-        usbutils
       ];
     in
     {
@@ -78,13 +75,6 @@ let
         name = lib.getName pkg;
         installed = builtins.elem (toString pkg) (map toString cfg.environment.systemPackages);
       }) desktopPackages;
-      vpsPackages = map (pkg: {
-        name = lib.getName pkg;
-        installed = builtins.elem (toString pkg) (map toString cfg.environment.systemPackages);
-      }) vpsPackages;
-      vpsFeatures = {
-        cifs = cfg.services.cifsKeyutils.enable;
-      };
       desktopFeatures = {
         avahi = cfg.services.avahi.enable;
         pass = cfg.programs.pass.enable;
@@ -125,7 +115,6 @@ let
           ;
       }) cfg.users.users) [ login ];
       features = {
-        vps = cfg.hardware.isVps;
         gerrit = cfg.services.gerrit.enable;
         gerritUnit = cfg.systemd.services ? gerrit;
         gerritFirewall = builtins.elem 29418 cfg.networking.firewall.allowedTCPPorts;

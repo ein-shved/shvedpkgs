@@ -239,7 +239,7 @@ Source: [modules/services/gerrit/default.nix](../../modules/services/gerrit/defa
 Purpose: TBD.
 
 Selection: Final `services.gerrit.enable`.
-Repository policy: `hardware.isVps`.
+Repository policy: Explicit host/profile configuration.
 
 Reference: [REQ-006](requirements.md#req-006-reusable-modules-are-optional-and-disabled-by-default).
 

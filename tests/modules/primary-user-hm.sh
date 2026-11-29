@@ -55,7 +55,7 @@ done
 if [[ ${1:-} != --account-home-only ]]; then
   check consumerChecks
   check gitChecks
-  check vpsChecks
+  check serverChecks
   check editorChecks
   check transmissionChecks
   reject transmissionMissingLogin 'option .user.name.*no value defined'
@@ -131,22 +131,17 @@ jq -e 'all(to_entries[];
   and $host.features.mdnsFirewall == $host.features.graphical
   and $host.features.networkManager
   and $host.features.bashCompletion and $host.features.nixBashCompletions
-  and $host.editor.configured == ($host.features.vps | not)
-  and $host.editor.neovideContribution == ($host.features.vps | not)
-  and (if $host.features.vps then $host.editor.command == "nano" and $host.editor.nano
-       else $host.editor.command == "vim" end)
-  and (if $host.features.vps and ($host.features.graphical | not) then
-    all($host.vpsFeatures[]; . == false)
-    and all($host.vpsPackages[]; .installed == false)
-    and ($host.features.mdnsFirewall | not)
-    and ($host.features.requestKey | not)
-  else all($host.vpsFeatures[]; . == true) end)
+  and $host.editor.configured
+  and $host.editor.neovideContribution
+  and $host.editor.command == "vim"
+  and ($host.features.cifsKeyutils | not)
+  and ($host.features.requestKey | not)
   and (if .key == "gerrit" then
     $host.login == "gerrit-admin"
     and $host.account.home == "/home/gerrit-admin"
     and ($host.homeEnabled | not) and $host.hm == null
     and $host.homeManagerUsers == [] and $host.homeManagerServices == []
-    and $host.features.vps and $host.features.gerrit
+    and $host.features.gerrit
     and $host.features.gerritUnit and $host.features.gerritFirewall
     and $host.features.openssh
     and ($host.features.sshPasswordAuthentication | not)

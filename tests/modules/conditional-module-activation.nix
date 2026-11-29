@@ -13,6 +13,7 @@ let
         extensions = {
           inherit modules flake-inputs pkgsUnstable;
           configs = [ ];
+          nixosConfigurations = { };
         };
       };
       modules = [
@@ -57,6 +58,8 @@ let
     hardware (
       klModules
       ++ [
+        ../../modules/tools/nixos-cli
+        ../../pkgs
         ../../config/default.nix
         settings
       ]
@@ -71,7 +74,21 @@ let
     }
   );
   nonDevOn = policy onSettings;
-  packages = cfg: map (p: p.outPath) cfg.environment.systemPackages;
+  packages =
+    cfg:
+    map (
+      p:
+      # Generated manuals include the imported option declarations.
+      if
+        builtins.elem (lib.getName p) [
+          "nixos-manual-html"
+          "nixos-help"
+        ]
+      then
+        lib.getName p
+      else
+        p.outPath
+    ) cfg.environment.systemPackages;
   inactiveHardware =
     cfg:
     !(cfg.systemd.services ? wakeOnPowerButtonOnly)
@@ -137,6 +154,7 @@ let
   klPolicy =
     settings:
     (mkKl [
+      ../../modules/tools/nixos-cli
       ../../config/default.nix
       settings
     ]).config;
@@ -201,18 +219,6 @@ let
   gerritOn = services [
     gerritInputs
     { services.gerrit.enable = true; }
-  ];
-  vps = services [
-    ../../config/services
-    { hardware.isVps = true; }
-    gerritInputs
-  ];
-  vpsOff = services [
-    ../../config/services
-    {
-      hardware.isVps = true;
-      services.gerrit.enable = false;
-    }
   ];
   gaming = services [ { environment.gaming.enable = true; } ];
   gamingNoSteam = services [
@@ -370,14 +376,14 @@ in
       && !(hwOff.systemd.services ? wakeOnPowerButtonOnly);
     developmentPolicy =
       dev.hardware.power.wakeOnPowerButtonOnly.enable
-      && dev.services.cifsKeyutils.enable
+      && !dev.services.cifsKeyutils.enable
       && dev.hardware.programmers.avr.enable
       && dev.hardware.programmers.stm32.enable
       && dev.services.logind.settings.Login.HandlePowerKey == "suspend"
       && dev.services.logind.settings.Login.HandleLidSwitch == "ignore";
     nonDevelopmentPolicy =
       !nonDev.hardware.power.wakeOnPowerButtonOnly.enable
-      && nonDev.services.cifsKeyutils.enable
+      && !nonDev.services.cifsKeyutils.enable
       && !nonDev.hardware.programmers.avr.enable
       && !nonDev.hardware.programmers.stm32.enable
       && nonDev.services.logind.settings == baseline.services.logind.settings;
@@ -392,11 +398,9 @@ in
       lib.all
         (
           cfg:
-          cfg.services.cifsKeyutils.enable
-          && lib.hasInfix "/sbin/request-key" cfg.system.activationScripts.symlink-requestkey
-          && lib.hasInfix "cifs.upcall" cfg.environment.etc."request-key.conf".text
-          && builtins.elem hwPkgs.keyutils.outPath (packages cfg)
-          && builtins.elem hwPkgs.cifs-utils.outPath (packages cfg)
+          !cfg.services.cifsKeyutils.enable
+          && !(cfg.system.activationScripts ? symlink-requestkey)
+          && !(cfg.environment.etc ? "request-key.conf")
         )
         [
           dev
@@ -406,13 +410,14 @@ in
       lib.all
         (
           cfg:
-          !cfg.services.cifsKeyutils.enable
-          && !(cfg.system.activationScripts ? symlink-requestkey)
-          && !(cfg.environment.etc ? "request-key.conf")
+          cfg.services.cifsKeyutils.enable
+          && lib.hasInfix "/sbin/request-key" cfg.system.activationScripts.symlink-requestkey
+          && lib.hasInfix "cifs.upcall" cfg.environment.etc."request-key.conf".text
+          && builtins.elem hwPkgs.keyutils.outPath (packages cfg)
+          && builtins.elem hwPkgs.cifs-utils.outPath (packages cfg)
         )
         [
-          devOff
-          nonDevOff
+          nonDevOn
         ];
     emptyDrives = standbyUnits hwDefault == [ ] && standbyTimers hwDefault == [ ];
     disabledDrives = standbyUnits disabledDrive == [ ] && standbyTimers disabledDrive == [ ];
@@ -483,8 +488,6 @@ in
         == [ "1-gerrit-secret:/run/test-only/gerrit-secret" ]
       && builtins.elem 29418 gerritOn.networking.firewall.allowedTCPPorts
       && gerritOn.systemd.units."gerrit.service".unit != null;
-    vpsPolicy =
-      vps.services.gerrit.enable && noGerrit vpsOff && vpsOff.system.build.toplevel.drvPath != "";
     gamingEnabled =
       gaming.programs.steam.enable
       && builtins.elem "hid-playstation" gaming.boot.kernelModules
@@ -583,7 +586,7 @@ in
           f = s.features;
         in
         f.wakeOnPowerButtonOnly == f.development
-        && f.cifsKeyutils == (!(f.vps && !f.graphical))
+        && !f.cifsKeyutils
         && f.avr == f.development
         && f.stm32 == f.development
         && f.wakeUnit == f.development
@@ -612,17 +615,18 @@ in
       gamingHasNoKlTrust =
         !snapshots.ShvedGaming.features.klTrust && snapshots.ShvedGaming.features.certificates == [ ];
       servicePolicy = lib.all (
-        s:
+        name:
         let
+          s = snapshots.${name};
           f = s.features;
         in
-        f.gerrit == f.vps
+        f.gerrit == (name == "gerrit")
         && f.gerritUnit == f.gerrit
         && f.gerritFirewall == f.gerrit
         && f.steam == f.gaming
         && f.gamingController == f.gaming
         && f.steamRemotePlay == f.gaming
-      ) (builtins.attrValues snapshots);
+      ) (builtins.attrNames snapshots);
     };
   errors.gerritDomain =
     (services [

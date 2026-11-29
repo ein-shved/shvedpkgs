@@ -20,7 +20,6 @@ hardware.isGraphic
 hardware.isLaptop
 hardware.isDevelopment
 hardware.isNas
-hardware.isVps
 ```
 
 Their meanings are:
@@ -29,7 +28,6 @@ Their meanings are:
 - `hardware.isLaptop = true`: laptop host behavior applies.
 - `hardware.isDevelopment = true`: development-host behavior applies.
 - `hardware.isNas = true`: NAS host behavior applies.
-- `hardware.isVps = true`: VPS host behavior applies.
 
 ## Host Package Buckets
 
@@ -44,7 +42,6 @@ environment.graphicPackages
 environment.laptopPackages
 environment.developmentPackages
 environment.nasPackages
-environment.vpsPackages
 ```
 
 `modules/hardware/hosts/default.nix` adds each bucket to
@@ -61,7 +58,6 @@ pkgs.isGraphic
 pkgs.isLaptop
 pkgs.isDevelopment
 pkgs.isNas
-pkgs.isVps
 ```
 
 The repository package-set overlay introduces these flags into `pkgs` for the
@@ -76,7 +72,6 @@ These values correspond directly to evaluated host configuration flags:
 - `pkgs.isLaptop` derives from `hardware.isLaptop`.
 - `pkgs.isDevelopment` derives from `hardware.isDevelopment`.
 - `pkgs.isNas` derives from `hardware.isNas`.
-- `pkgs.isVps` derives from `hardware.isVps`.
 
 The package set does not define host roles independently.
 
