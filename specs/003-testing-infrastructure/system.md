@@ -37,7 +37,6 @@ observed to block active-host toplevel evaluation in the public checkout:
 
 - `age.secrets.cloudflare.file`
 - `age.secrets.lastfm-navidrome.file`
-- `services.vps.domain`
 
 This list is not a complete inventory of every private, secret, or
 machine-specific value that may exist in the repository or in downstream

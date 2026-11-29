@@ -241,6 +241,9 @@ Purpose: TBD.
 Selection: Final `services.gerrit.enable`.
 Repository policy: Explicit host/profile configuration.
 
+The canonical URL defaults to `https://${config.networking.fqdnOrHostName}`.
+Set `services.gerrit.settings.gerrit.canonicalWebUrl` to override it.
+
 Reference: [REQ-006](requirements.md#req-006-reusable-modules-are-optional-and-disabled-by-default).
 
 ### Drive standby

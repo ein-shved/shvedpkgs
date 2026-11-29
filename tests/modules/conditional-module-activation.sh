@@ -42,7 +42,6 @@ run_group() {
   case $1 in
     hardware) reject errors.standbyTimeout 'standby.timeout.*no value defined' ;;
     services)
-      reject errors.gerritDomain 'services.vps.domain.*no value defined'
       reject errors.gerritServerId 'services.gerrit.serverId.*no value defined'
       ;;
   esac

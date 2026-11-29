@@ -41,7 +41,7 @@ in
       settings = {
         auth.type = "oauth";
         httpd.listenUrl = "proxy-https://localhost:${toString cfg.listenPort}";
-        gerrit.canonicalWebUrl = "https://${config.services.vps.domain}";
+        gerrit.canonicalWebUrl = lib.mkDefault "https://${config.networking.fqdnOrHostName}";
       };
     };
     systemd.services.gerrit = {

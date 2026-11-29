@@ -132,8 +132,6 @@ near an option-owning module family or should become a `config/` policy module.
 - Review package bucket aggregation in `modules/hardware/hosts/default.nix`.
   - `environment.developmentPackages` is currently included when
     `hardware.needGraphic` is true, not when `hardware.development` is true.
-  - `environment.vpsPackages` is currently included when `hardware.isNas` is
-    true, not when `hardware.isVps` is true.
   - Need to determine whether these are intentional or bugs.
 
 ## Inactive Hosts

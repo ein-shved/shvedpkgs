@@ -197,7 +197,6 @@ let
     cfg.security.pki.certificateFiles == [ ] && !(cfg.environment.sessionVariables ? CURL_CA_BUNDLE);
   serviceModules = [
     ../../modules/services/gerrit
-    ../../modules/services/vps
     ../../modules/applications/misc/gaming
     ../../modules/hardware/hosts
     ../../pkgs
@@ -213,12 +212,26 @@ let
   ];
   gerritInputs = {
     services.gerrit.serverId = "test-only-server-identity";
-    services.vps.domain = "gerrit.example.invalid";
+    networking.hostName = "gerrit";
     services.gerrit.extraConfigFiles = [ "/run/test-only/gerrit-secret" ];
   };
   gerritOn = services [
     gerritInputs
+    {
+      services.gerrit.enable = true;
+      networking.domain = "example.invalid";
+    }
+  ];
+  gerritHostName = services [
+    gerritInputs
     { services.gerrit.enable = true; }
+  ];
+  gerritUrlOverride = services [
+    gerritInputs
+    {
+      services.gerrit.enable = true;
+      services.gerrit.settings.gerrit.canonicalWebUrl = "https://review.example.invalid/gerrit";
+    }
   ];
   gaming = services [ { environment.gaming.enable = true; } ];
   gamingNoSteam = services [
@@ -466,6 +479,10 @@ in
       && (inactiveNss true).system.build.toplevel.drvPath != "";
   };
   services = {
+    gerritHostName = gerritHostName.services.gerrit.settings.gerrit.canonicalWebUrl == "https://gerrit";
+    gerritUrlOverride =
+      gerritUrlOverride.services.gerrit.settings.gerrit.canonicalWebUrl
+      == "https://review.example.invalid/gerrit";
     defaultOff =
       noGerrit serviceDefault
       && steamSettings serviceDefault == steamSettings baseline
@@ -628,18 +645,10 @@ in
         && f.steamRemotePlay == f.gaming
       ) (builtins.attrNames snapshots);
     };
-  errors.gerritDomain =
-    (services [
-      {
-        services.gerrit.enable = true;
-        services.gerrit.serverId = "test-only-server-identity";
-      }
-    ]).services.gerrit.settings.gerrit.canonicalWebUrl;
   errors.gerritServerId =
     (services [
       {
         services.gerrit.enable = true;
-        services.vps.domain = "gerrit.example.invalid";
       }
     ]).services.gerrit.settings.gerrit.serverId;
   errors.standbyTimeout =

@@ -113,7 +113,7 @@ Current host roles:
 - `gerrit`
   - VPS
   - user `gerrit-admin`
-  - Gerrit service enabled via `hardware.isVps`
+  - Gerrit service selected explicitly by the host
   - password SSH disabled
   - passwordless sudo for wheel
   - `system.stateVersion = "25.11"`
@@ -142,14 +142,12 @@ Important modules:
   - Defines role flags:
     - `hardware.isLaptop`
     - `hardware.isNas`
-    - `hardware.isVps`
     - `hardware.needGraphic`
     - `hardware.development`
   - Defines package buckets:
     - `environment.graphicPackages`
     - `environment.developmentPackages`
     - `environment.nasPackages`
-    - `environment.vpsPackages`
   - Host classification flags default to `false`; hosts and reusable profiles
     set only the positive role flags they need.
   - Merges package buckets into `environment.systemPackages` according to the
@@ -157,8 +155,7 @@ Important modules:
     - `graphicPackages` when `hardware.needGraphic` is true
     - `developmentPackages` when `hardware.development` is true
     - `nasPackages` when `hardware.isNas` is true
-    - `vpsPackages` when `hardware.isVps` is true
-  - Adds overlay flags into `pkgs`: `isLaptop`, `isNas`, and `isVps`.
+  - Adds overlay flags into `pkgs`, including `isLaptop` and `isNas`.
 - `modules/hardware/monitors/default.nix`
   - Defines monitor metadata used by desktop modules.
 - `modules/hardware/hdparm/default.nix`
@@ -178,7 +175,7 @@ Important modules:
   - Installs KL CA bundle system-wide.
   - For graphical systems, populates user NSS DB and PKCS#11 modules.
 - `modules/services/gerrit/default.nix`
-  - Enables Gerrit on `hardware.isVps`.
+  - Extends explicitly enabled Gerrit with a hostname-based default URL.
   - Adds Gerrit OAuth/admin plugins.
   - Allows extra config files via systemd credentials.
 - `modules/services/nginx/proxies/default.nix`
@@ -316,13 +313,11 @@ values that are intentionally absent from the public checkout. Current active
 examples are:
 
 - `ShvedMedia`, whose deployable output requires `age.secrets.cloudflare`.
-- `gerrit`, whose deployable output requires `services.vps.domain`.
 
 The default validation modules live under
 `tests/modules/stubs/private-values/`. They currently provide:
 
-- non-secret placeholder age files for `cloudflare` and `lastfm-navidrome`;
-- `services.vps.domain = "validation.invalid"` through `lib.mkDefault`.
+- non-secret placeholder age files for `cloudflare` and `lastfm-navidrome`.
 
 Normal deployable outputs should still fail in the public checkout when they
 need private values. Validation configurations only replace those missing

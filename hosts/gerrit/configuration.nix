@@ -7,6 +7,7 @@
   user.name = "gerrit-admin";
   user.humanName = "The Gerrit";
   networking.hostName = "gerrit";
+  networking.domain = "shved.org";
   programs.nixos-cli.remoteAddress = "gerrit.shved.org";
   home.enable = false;
   nixpkgs.flake = {

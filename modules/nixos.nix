@@ -26,7 +26,6 @@
     ./services/networking/cntlm-gss
     ./services/networking/klvpn
     ./services/nginx/proxies
-    ./services/vps
     ./tools/security/pass
     ./tools/nixos-cli
   ];
