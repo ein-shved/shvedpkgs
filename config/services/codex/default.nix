@@ -22,6 +22,7 @@
           # Per-path socket rules do not restrict this grant.
           dangerously_allow_all_unix_sockets = true;
           domains."*" = "allow";
+          allow_local_binding = true;
         };
       };
       requirements.permissions.filesystem.deny_read = [
