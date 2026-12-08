@@ -66,6 +66,18 @@
         };
       };
     })
+    (lib.mkIf (config.services.codex.enable && config.programs.steam.enable) {
+      settings.mcp_servers.steam = {
+        command = lib.getExe pkgs.steam-games-mcp;
+        # Store tools work without credentials; player tools can use these at runtime.
+        env_vars = [
+          "STEAM_API_KEY"
+          "STEAM_ID"
+          "STEAM_COUNTRY"
+          "STEAM_LANGUAGE"
+        ];
+      };
+    })
     (lib.mkIf config.hardware.isDevelopment {
       enable = true;
       remoteControl.enable = true;
