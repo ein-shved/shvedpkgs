@@ -2,20 +2,15 @@
   config,
   options,
   lib,
-  pkgs,
   ...
 }:
 let
   active = config.home.enable && options.user.name.isDefined;
   name = config.user.name;
-  cfg = config.home-manager.users.${name}.home;
-
-  dummy = pkgs.runCommand "dummy" { } "mkdir $out";
 in
 {
   options = {
     home.enable = lib.mkEnableOption "the primary user's Home Manager environment";
-    home.refresh-profile.enable = lib.mkEnableOption "refreshing of nix profile upon startup";
     hm = lib.mkOption {
       description = "Deferred declarations for the primary Home Manager environment.";
       type = lib.types.deferredModule;
@@ -54,17 +49,5 @@ in
         }
       ]
     ))
-    # This will force HM to use modern approach of profile configuration on clean
-    # systems
-    {
-      hm.home.activation.preInstallPackages = lib.mkIf config.home.refresh-profile.enable (
-        lib.hm.dag.entryBefore [ "installPackages" ] ''
-          if [ ! -e "${cfg.profileDirectory}/manifest.json" ]; then
-            nix profile add ${dummy}
-            nix profile remove ${dummy}
-          fi
-        ''
-      );
-    }
   ];
 }

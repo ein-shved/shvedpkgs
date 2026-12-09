@@ -4,7 +4,6 @@ testers.runNixOSTest {
   nodes.machine = { options, ... }: {
     user.name = "tester";
     home.enable = false;
-    home.refresh-profile.enable = true;
     hm = {
       imports = [ (_: throw "inactive HM module body was applied") ];
       home.file.unused.text = throw "inactive HM value was evaluated";

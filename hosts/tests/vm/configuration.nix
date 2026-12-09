@@ -38,5 +38,5 @@
   ];
 
   system.stateVersion = "23.05";
-  home.refresh-profile.enable = true;
+  home-manager.useUserPackages = true;
 }

@@ -12,7 +12,6 @@ testers.runNixOSTest {
           && config.hm.home.stateVersion == config.system.stateVersion
           && config.home-manager.useGlobalPkgs
           && options.hm.type.name == "deferredModule"
-          && !(config.hm.home.activation ? preInstallPackages)
           && !(config.hm.home.activation ? mergeMzNssDb);
         message = "Primary HM projects the account and keeps optional activation steps disabled";
       }

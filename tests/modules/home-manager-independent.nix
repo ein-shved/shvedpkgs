@@ -10,7 +10,6 @@ testers.runNixOSTest {
       stateVersion = config.system.stateVersion;
       file.independent.text = "secondary";
     };
-    home.refresh-profile.enable = true;
     hm.home.file.primary.text = throw "primary declarations leaked into the secondary home";
     assertions = [
       {
