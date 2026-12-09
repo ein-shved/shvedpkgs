@@ -1,108 +1,47 @@
 lib: prev: {
-  transformNixosPackages =
-    nixosConfigurations:
-    {
-      default ? "generic",
-    }:
-    let
-      packages-lists = lib.mapAttrsToList (name: host: {
-        inherit name;
-        system = host.pkgs.stdenv.hostPlatform.system;
-        pkgs = host.pkgs // {
-          images = host.config.formats;
-        };
-      }) nixosConfigurations;
-
-      packages = lib.foldl' (
-        prev:
-        {
-          system,
-          name,
-          pkgs,
-        }:
-        prev
-        // {
-          ${system} =
-            (prev.${system} or { })
-            // {
-              ${name} = pkgs;
-            }
-            // lib.optionalAttrs (name == default) pkgs;
-        }
-      ) { } packages-lists;
-
-    in
-    packages;
-
+  # Build an extensible project from initial attributes self and extension args.
+  # The result retains both families, package outputs and extension methods.
   mkExtendableSystems =
-    self:
-    {
-      # Define options and implement features shared by hosts and project tests.
-      modules ? [ ],
-      # Select and configure features for hosts only; project tests omit these modules.
-      configs ? [ ],
-      validationModules ? [
-        ../tests/modules/stubs/private-values
-      ],
-      specialArgs ? { },
-      prefix ? [ ],
-      hosts ? { },
-      # Flat checks for defaultSystem; matching names override inherited checks.
-      checks ? { },
-      ...
-    }@extraArgs:
+    self: args:
     let
-      mkNixosConfigurations =
-        extraModules:
-        builtins.mapAttrs (
-          name: host:
-          let
-            hostSpecialArgs = host.specialArgs or { };
-            hostconfig = host // {
-              specialArgs =
-                hostSpecialArgs
-                // extendedSelf.specialArgs
-                // {
-                  extensions =
-                    (hostSpecialArgs.extensions or { })
-                    // (extendedSelf.specialArgs.extensions or { })
-                    // {
-                      inherit nixosConfigurations;
-                    };
-                };
-              modules = (host.modules or [ ]) ++ extendedSelf.modules;
-              configs = (host.configs or [ ]) ++ extendedSelf.configs ++ extraModules;
-              prefix = (host.prefix or [ ]) ++ extendedSelf.prefix;
-            };
-          in
-          extendedSelf.mkSystem ({ inherit (extendedSelf) defaultSystem; } // hostconfig)
-        ) extendedSelf.hosts;
-
-      nixosConfigurations = mkNixosConfigurations [ ];
-      nixosValidationConfigurations = mkNixosConfigurations extendedSelf.validationModules;
-
-      extendedSelf =
-        self
-        // extraArgs
+      # Append module/config lists; merge specialArgs and replace same-name hosts.
+      # Other patch fields replace previous values.
+      mergeFamily =
+        previous: patch:
+        previous
+        // patch
         // {
-          modules = (self.modules or [ ]) ++ modules;
-          configs = (self.configs or [ ]) ++ configs;
-          validationModules = (self.validationModules or [ ]) ++ validationModules;
-          specialArgs = (self.specialArgs or { }) // specialArgs;
-          prefix = (self.prefix or [ ]) ++ prefix;
-          hosts = (self.hosts or { }) // hosts;
-          checks = (self.checks or { }) // {
-            ${extendedSelf.defaultSystem} = (self.checks.${extendedSelf.defaultSystem} or { }) // checks;
-          };
-
-          nixosConfigurations = nixosConfigurations;
-          nixosValidationConfigurations = nixosValidationConfigurations;
-          extend = lib.mkExtendableSystems extendedSelf;
-
-          packages = lib.transformNixosPackages nixosConfigurations {
-            default = extendedSelf.defaultHost;
-          };
+          modules = previous.modules ++ (patch.modules or [ ]);
+          configs = previous.configs ++ (patch.configs or [ ]);
+          specialArgs = previous.specialArgs // (patch.specialArgs or { });
+          hosts = previous.hosts // (patch.hosts or { });
         };
+      defaults = {
+        modules = [ ];
+        configs = [ ];
+        specialArgs = { };
+        hosts = { };
+      };
+      # Derived fields use final to observe later argument and host extensions.
+      # self remains the initial input; configuration values stay lazy here.
+      project = lib.makeExtensibleWithCustomName "extendAttrs" (
+        final:
+        let
+          nixos = lib.mkNixosSystemAttrs {
+            inherit final self defaults mergeFamily;
+          };
+          homes = lib.mkHomeSystemAttrs {
+            inherit final self defaults mergeFamily;
+          };
+        in
+        defaults
+        // self
+        // nixos
+        // homes
+        // {
+          packages = lib.recursiveUpdate nixos.packages homes.packages;
+        }
+      );
     in
-    extendedSelf;
+    project.extend args;
 }
