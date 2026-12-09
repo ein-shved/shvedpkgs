@@ -16,8 +16,6 @@ let
     optional
     optionalAttrs
     ;
-  user = config.user.name;
-  nirilib = config.home-manager.users.${user}.lib.niri;
   monitors = config.hardware.aliasedMonitors;
   mkOutput =
     name: monitor:
@@ -55,6 +53,7 @@ let
     };
   outputs = mapAttrs mkOutput monitors;
   singleOutput = config.hardware.singleOutput;
+  enabled = config.hardware.isGraphic;
 
   locker = toString (
     pkgs.writeShellScript "lock-session" ''
@@ -68,13 +67,7 @@ let
       anyrun
     ''
   );
-in
-{
-  programs.niri = {
-    enable = config.hardware.isGraphic;
-    package = pkgs.niri;
-  };
-  hm.programs.niri.settings = {
+  settings = nirilib: {
     inherit outputs;
 
     input.keyboard = {
@@ -312,4 +305,15 @@ in
     hotkey-overlay.skip-at-startup = true;
     xwayland-satellite.enable = true;
   };
+in
+{
+  programs.niri = {
+    enable = config.hardware.isGraphic;
+    package = pkgs.niri;
+  };
+  hm =
+    { config, ... }:
+    {
+      programs.niri.settings = lib.mkIf enabled (settings config.lib.niri);
+    };
 }
