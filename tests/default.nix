@@ -24,7 +24,7 @@ let
     ./modules/home-manager-inactive.nix
     ./modules/home-manager-independent.nix
     ./modules/home-manager-independent-primary.nix
-    ./modules/home-manager-refresh.nix
+    ./modules/home-manager-user-packages.nix
     ./modules/primary-user-defaults.nix
     ./modules/primary-user-customization.nix
     ./modules/git-identity.nix

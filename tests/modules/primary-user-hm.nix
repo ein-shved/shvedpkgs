@@ -124,8 +124,6 @@ let
       home-manager.users.alice.home.stateVersion = lib.mkForce "25.11";
     }
   ];
-  refreshed = withHome [ { home.refresh-profile.enable = true; } ];
-  refreshOff = withHome [ { home.refresh-profile.enable = false; } ];
   declarations = {
     attributes.hm.home.sessionVariables.DEFERRED = "applied";
     throwing.hm.home.sessionVariables.DEFERRED = throw "deferred nested value applied";
@@ -556,12 +554,12 @@ in
       nestedConditions.config.hm.home.sessionVariables.TRUE == "selected"
       && nestedConditions.config.hm.home.sessionVariables.FALSE == null
       && nestedConditions.config.hm.home.activationPackage.drvPath != "";
-    inactiveRefresh =
+    inactiveHomeIntegration =
       builtins.all
         (
           modules:
           let
-            host = mkHome (modules ++ [ { home.refresh-profile.enable = true; } ]);
+            host = mkHome modules;
           in
           host.config.home-manager.users == { } && host.config.system.build.toplevel.drvPath != ""
         )
@@ -588,14 +586,6 @@ in
         "/after"
       ];
     activation = (activation merged).drvPath != "";
-    refreshDefault =
-      !(active.config.hm.home.activation ? preInstallPackages)
-      && !(refreshOff.config.hm.home.activation ? preInstallPackages);
-    refreshEnabled =
-      refreshed.config.hm.home.activation.preInstallPackages.before == [ "installPackages" ]
-      && lib.hasInfix "manifest.json" refreshed.config.hm.home.activation.preInstallPackages.data
-      && lib.hasInfix "nix profile add" refreshed.config.hm.home.activation.preInstallPackages.data
-      && (activation refreshed).drvPath != "";
   };
   homeErrors = {
     missingLogin = (mkHome [ { home.enable = true; } ]).config.system.build.toplevel.drvPath;
@@ -611,10 +601,6 @@ in
     nestedThrow = (applied "throwing").home.activationPackage.drvPath;
     moduleThrow = (applied "throwingFunction").home.activationPackage.drvPath;
     invalidValue = (applied "invalid").home.activationPackage.drvPath;
-  };
-  refreshActivation = {
-    enabled = (activation refreshed).drvPath;
-    disabled = (activation active).drvPath;
   };
   transmissionChecks = {
     noLogin =

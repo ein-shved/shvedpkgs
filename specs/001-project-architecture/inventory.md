@@ -139,7 +139,6 @@ Important modules:
 - `modules/home/homedir.nix`
   - Configures Home Manager with global pkgs.
   - Adds `hm` alias for `home-manager.users.${config.user.name}`.
-  - Defines `home.refresh-profile.enable`.
 - `modules/hardware/hosts/default.nix`
   - Defines role flags:
     - `hardware.isLaptop`
