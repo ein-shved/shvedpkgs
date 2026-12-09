@@ -1,0 +1,86 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Screen sharing integration</title>
+<style>
+  body { margin: 0; font: 20px sans-serif; }
+  #marker { position: fixed; inset: 0; background: rgb(230, 40, 70); }
+  main { position: relative; margin: 24px; padding: 16px; background: white; width: fit-content; }
+  button { font: inherit; }
+  video { display: block; width: 160px; height: 100px; margin-top: 16px; }
+</style>
+<div id="marker"></div>
+<main>
+  <button id="share">Share screen</button>
+  <p id="status">Ready</p>
+  <video id="received" autoplay muted playsinline></video>
+</main>
+<script>
+  const video = document.querySelector('#received');
+  const canvas = document.createElement('canvas');
+  canvas.width = 160;
+  canvas.height = 100;
+  const context = canvas.getContext('2d', {willReadFrequently: true});
+  const colours = {red: [230, 40, 70], blue: [30, 90, 220]};
+  const evidence = {};
+  const state = {phase: 'idle', error: null, frames: 0};
+  let stream;
+  let marker = 'red';
+
+  function receiveFrame(now, metadata) {
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+    const counts = {red: 0, blue: 0};
+    for (let offset = 0; offset < pixels.length; offset += 4) {
+      for (const [name, colour] of Object.entries(colours)) {
+        if (colour.every((value, channel) => Math.abs(pixels[offset + channel] - value) <= 24))
+          counts[name]++;
+      }
+    }
+    state.frames++;
+    state.latest = {
+      frames: state.frames, presentedFrames: metadata.presentedFrames,
+      mediaTime: metadata.mediaTime, width: video.videoWidth, height: video.videoHeight,
+      red: counts.red / (canvas.width * canvas.height),
+      blue: counts.blue / (canvas.width * canvas.height),
+    };
+    if (!evidence[marker] && state.latest[marker] >= 0.05)
+      evidence[marker] = {...state.latest, png: canvas.toDataURL('image/png')};
+    if (stream.active)
+      video.requestVideoFrameCallback(receiveFrame);
+  }
+
+  document.querySelector('#share').onclick = async () => {
+    state.phase = 'requesting';
+    document.querySelector('#status').textContent = 'Choose a display in the normal sharing dialog';
+    try {
+      stream = await navigator.mediaDevices.getDisplayMedia({
+        video: {displaySurface: 'monitor'}, audio: false,
+      });
+      video.srcObject = stream;
+      await video.play();
+      state.phase = 'live';
+      document.querySelector('#status').textContent = 'Receiving the selected display';
+      video.requestVideoFrameCallback(receiveFrame);
+    } catch (error) {
+      state.error = `${error.name}: ${error.message}`;
+      state.phase = 'failed';
+      document.querySelector('#status').textContent = state.error;
+    }
+  };
+
+  window.screenCast = {
+    state() {
+      const track = stream?.getVideoTracks()[0];
+      return {...state, secureContext: isSecureContext,
+        track: track && {readyState: track.readyState, muted: track.muted, settings: track.getSettings()},
+        captured: Object.keys(evidence)};
+    },
+    marker(name) {
+      if (!(name in colours)) throw new Error('Unknown marker');
+      marker = name;
+      document.querySelector('#marker').style.background = `rgb(${colours[name].join(',')})`;
+    },
+    frame(name) { return evidence[name] || null; },
+    stop() { stream?.getTracks().forEach(track => track.stop()); },
+  };
+</script>
