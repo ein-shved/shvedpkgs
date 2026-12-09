@@ -5,6 +5,8 @@
 let
   cases = [
     ./modules/project-arguments.nix
+    ./modules/host-assembly.nix
+    ./modules/graphical-home.nix
     ./modules/niri-swaylock.nix
     ./modules/nixos-cli-module.nix
     ./modules/codex-service.nix
