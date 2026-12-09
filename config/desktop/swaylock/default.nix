@@ -16,26 +16,19 @@ let
     name: output:
     lib.optionalString ((output.wallpaper or null) != null) "${mkMonitor name}${mkBlurOutput output}";
   images = lib.mapAttrsToList mkImage config.hardware.wallpaperMonitors;
-
-  # Home manager does not support multiple image specifying with config. So wrap
-  # application with arguments provided
-  package =
-    pkgs.runCommand "swaylock-images"
-      {
-        nativeBuildInputs = [ pkgs.makeWrapper ];
-      }
-      ''
-        makeWrapper "${lib.getExe pkgs.swaylock}" "$out/bin/swaylock" \
-          ${lib.concatStringsSep " " (lib.map (image: ''--add-flags "--image ${image}"'') images)}
-      '';
 in
 {
-  hm.programs.swaylock = {
-    enable = config.hardware.isGraphic;
-    settings = {
-      color = "000000";
-      show-keyboard-layout = true;
+  hm = lib.mkIf config.hardware.isGraphic ({ config, ... }: {
+    programs.swaylock = {
+      enable = true;
+      settings = {
+        color = "000000";
+        show-keyboard-layout = true;
+      };
     };
-    inherit package;
-  };
+    # Repeated image entries share HM's config without wrapping its package.
+    xdg.configFile."swaylock/config" = lib.mkIf config.programs.swaylock.enable {
+      text = lib.mkAfter (lib.concatMapStrings (image: "image=${image}\n") images);
+    };
+  });
 }
