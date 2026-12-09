@@ -46,12 +46,10 @@
   };
   outputs =
     {
-      nixpkgs,
       agenix,
       vim,
       niri-flake,
       niri,
-      unstable,
       nix-index-database,
       nixos-generators,
       home-manager,
@@ -60,6 +58,13 @@
     }@flake-inputs:
     let
       lib = import ./lib flake-inputs;
+
+      overlaysModule = {
+        nixpkgs.overlays = [
+          agenix.overlays.default
+          niri.overlays.default
+        ];
+      };
 
       nixosModules = [
         ./modules/nixos.nix
@@ -73,37 +78,13 @@
         nixos-generators.nixosModules.all-formats
         disco.nixosModules.default
 
-        {
-          nixpkgs.overlays = [
-            agenix.overlays.default
-            niri.overlays.default
-          ];
-        }
+        overlaysModule
       ];
 
-      mkSystem =
-        {
-          system ? defaultSystem,
-          specialArgs ? { },
-          modules ? [ ],
-          configs ? [ ],
-          prefix ? [ ],
-          defaultSystem,
-        }:
-        let
-          extensions = (specialArgs.extensions or { }) // {
-            inherit modules configs flake-inputs;
-            pkgsUnstable = import unstable { inherit system; };
-          };
-        in
-        nixpkgs.lib.nixosSystem {
-          inherit system prefix;
-          modules = modules ++ configs;
-          specialArgs = specialArgs // {
-            inherit extensions flake-inputs lib;
-            inherit (extensions) pkgsUnstable;
-          };
-        };
+      hmModules = [
+        ./modules/hm.nix
+        niri-flake.homeModules.niri
+      ];
 
       defaultSystem = "x86_64-linux";
     in
@@ -133,8 +114,13 @@
     lib.mkExtendableSystems {
       modules = nixosModules;
       configs = [ ./config/nixos.nix ];
-      hosts = import ./hosts;
-      inherit mkSystem defaultSystem;
+      hosts = import ./hosts/nixos.nix;
+      homes = {
+        hosts = import ./hosts/hm.nix;
+        inherit hmModules;
+      };
+
+      inherit defaultSystem;
       defaultHost = "generic";
       checks.${defaultSystem} = flake-inputs.self.packages.${defaultSystem}.projectTests.checks;
     } { };

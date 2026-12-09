@@ -3,6 +3,8 @@ let
   paths = [
     ./modules.nix
     ./system.nix
+    ./nixos-system.nix
+    ./hm-system.nix
   ];
 in
 flake-inputs.nixpkgs.lib.extend (

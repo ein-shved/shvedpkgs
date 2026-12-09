@@ -3,7 +3,6 @@ let
   flake = builtins.getFlake "git+file://${toString ../..}";
   lib = import ../../lib flake.inputs;
   base = lib.mkExtendableSystems {
-    inherit (flake) mkSystem;
     defaultSystem = "x86_64-linux";
     defaultHost = "probe";
     modules = [
