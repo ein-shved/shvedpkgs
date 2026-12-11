@@ -42,8 +42,8 @@ Cases:
   metadata. Disabled dependencies stay unused; enabled missing dependencies
   fail; independent system functionality remains available. Hyprland and
   wpaperd are fixture coverage, not supported deployment claims.
-- Transmission default selection, explicit disable, account-only enable,
-  missing-login errors, directory setup and managed-home activation ordering.
+- TorrentNG default selection, explicit disable, account-only enable,
+  missing-login errors and independence from managed-home activation.
 - Profile refresh default-off, explicit disable, step ordering and script
   generation; inactive refresh remains lazy.
 - Account/HM snapshots, toplevel evaluation and build planning for

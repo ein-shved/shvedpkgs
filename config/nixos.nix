@@ -9,7 +9,7 @@
     ./applications/misc/prusa-slicer
     ./applications/misc/translate-shell
     ./applications/networking/browsers/google-chrome
-    ./applications/networking/p2p/transmission
+    ./applications/networking/p2p/torrentng
     ./applications/version-management/git
     ./applications/virtualization/docker
     ./bashrc/bashrc.nix
