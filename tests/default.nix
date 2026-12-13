@@ -35,6 +35,7 @@ let
     ./modules/keyring-storage.nix
     ./modules/kl-trust.nix
     ./modules/kl-nss-certificates.nix
+    ./modules/nss-token-cleanup.nix
     ./modules/browser-firefox.nix
     ./modules/browser-chromium.nix
     ./modules/gaming.nix

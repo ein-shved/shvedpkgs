@@ -35,6 +35,7 @@
     ./media/pipewire
     ./media/pulseaudio
     ./nix
+    ./security/nss-tokens
     ./services
     ./services/codex
     ./services/home-assistant

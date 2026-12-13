@@ -3,7 +3,6 @@
   config = {
     kl.trust.enable = lib.mkDefault config.kl.enable;
     kl.nss.certificates.enable = lib.mkDefault (config.kl.enable && config.hardware.isGraphic);
-    kl.nss.tokens.enable = lib.mkDefault (config.kl.enable && config.hardware.isGraphic);
     hardware.power.wakeOnPowerButtonOnly.enable = lib.mkDefault config.hardware.isDevelopment;
     hardware.programmers.avr.enable = lib.mkDefault config.hardware.isDevelopment;
     hardware.programmers.stm32.enable = lib.mkDefault config.hardware.isDevelopment;

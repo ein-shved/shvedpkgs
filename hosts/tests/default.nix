@@ -14,7 +14,7 @@
         home.enable = true;
         hardware.isGraphic = true;
         hardware.isDevelopment = true;
-        kl.remote.enable = true;
+        kl.enable = true;
       }
     ];
   };
