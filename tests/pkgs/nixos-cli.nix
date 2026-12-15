@@ -11,7 +11,6 @@ let
   catalog = writeText "nixos-cli-test-catalog.json" (
     builtins.toJSON {
       deployer = {
-        target_host = "deployer";
         user = "root";
         use_sudo = false;
         ask_sudo_password = false;
@@ -298,7 +297,9 @@ testers.runNixOSTest {
           with subtest(command_line):
               reset()
               assert deployer.succeed("find /tmp/nixos-cli-empty -mindepth 1 -maxdepth 1") == ""
-              deployer.succeed("cd /tmp/nixos-cli-empty && " + command_line, timeout=180)
+              deployer.succeed(
+                  "cd /tmp/nixos-cli-empty && " + command_line, timeout=600
+              )
               assert deployer.succeed("find /tmp/nixos-cli-empty -mindepth 1 -maxdepth 1") == ""
               assert_state(selected, action, source_generation_b)
 

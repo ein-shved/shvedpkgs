@@ -4,7 +4,10 @@ use std::ffi::OsString;
 use std::io::{self, Write};
 use std::os::unix::ffi::OsStrExt;
 
-use crate::{cli, config::Catalog};
+use crate::{
+    cli,
+    config::{Catalog, Kind},
+};
 
 /// Select the private completion protocol instead of executing a deployment.
 pub const COMPLETION_ENV: &str = "NIXOS_CLI_COMPLETE";
@@ -48,10 +51,25 @@ fn complete(
 
     // Only words before the cursor have been committed. An exact current host
     // remains a candidate until the user advances to the next argument.
-    let selected = cursor > 1 && words[1] != "--" && catalog.names().any(|name| words[1] == name);
+    let selected_name = if cursor > 1 && words[1] != "--" {
+        catalog.names().find(|&name| words[1] == name)
+    } else {
+        None
+    };
+    let selected = selected_name.is_some();
     let start = 1 + usize::from(selected);
     let boundary = cursor > start && words[start] == "--";
     let upstream_start = start + usize::from(boundary);
+
+    let target = match selected_name {
+        Some(name) => catalog.resolve_named(name),
+        None => catalog.resolve(None),
+    }
+    .map_err(io::Error::other)?;
+    let backend = match target.kind {
+        Kind::Home => "home-manager",
+        Kind::Nixos => "nixos-rebuild",
+    };
 
     let candidates = if !boundary && cursor == start {
         let names: Vec<_> = if selected {
@@ -84,7 +102,7 @@ fn complete(
     };
 
     let upstream = Context {
-        words: std::iter::once(OsString::from("nixos-rebuild"))
+        words: std::iter::once(OsString::from(backend))
             .chain(words.into_iter().skip(upstream_start))
             .collect(),
         cursor: cursor - upstream_start + 1 + shell.offset(),
@@ -145,14 +163,15 @@ mod tests {
 
     #[test]
     fn candidates_follow_catalog_and_cli_boundary() {
-        let catalog = Catalog::from_env().unwrap();
-        let local = catalog.names().next().unwrap();
-        let catalog: Catalog = serde_json::from_value(serde_json::json!({
-            local: {"target_host": "local.example"},
+        let local = crate::config::hostname().unwrap();
+        let catalog = serde_json::from_value::<Catalog>(serde_json::json!({
+            &local: {},
             "remote": {"target_host": "remote.example"},
             "switch": {"target_host": "collision.example"},
             "remote host's": {"target_host": "quoted.example"}
         }))
+        .unwrap()
+        .with_local_hostname(crate::config::hostname, || Kind::Nixos)
         .unwrap();
         let candidates = |args: &[&str], cursor| {
             complete(Shell::Bash, words(args), cursor, &catalog)
@@ -160,7 +179,7 @@ mod tests {
                 .candidates
         };
         let first = candidates(&["nixos", ""], 1);
-        for name in [local, "remote", "switch", "remote host's"] {
+        for name in [local.as_str(), "remote", "switch", "remote host's"] {
             assert!(first.contains(&name.into()), "{first:?}");
         }
         assert!(candidates(&["nixos", "rem"], 1).contains(&"remote".into()));
@@ -185,12 +204,54 @@ mod tests {
     }
 
     #[test]
+    fn home_provider_receives_native_command_tail_and_cursor() {
+        let local = crate::config::hostname().unwrap();
+        let catalog = serde_json::from_value::<Catalog>(serde_json::json!({
+            &local: {"kind": "home"},
+            "work": {"kind": "home"},
+        }))
+        .unwrap()
+        .with_local_hostname(crate::config::hostname, || Kind::Nixos)
+        .unwrap();
+        for shell in [Shell::Bash, Shell::Zsh] {
+            for (input, cursor, expected, expected_cursor) in [
+                (vec!["nixos", ""], 1, vec!["home-manager", ""], 1),
+                (vec!["nixos", "work", ""], 2, vec!["home-manager", ""], 1),
+                (
+                    vec!["nixos", "work", "--", "switch", "-b", "before hm"],
+                    5,
+                    vec!["home-manager", "switch", "-b", "before hm"],
+                    3,
+                ),
+                (
+                    vec!["nixos", "--", "--flake", "source#key", "switch", ""],
+                    5,
+                    vec!["home-manager", "--flake", "source#key", "switch", ""],
+                    4,
+                ),
+            ] {
+                let completion =
+                    complete(shell, words(&input), cursor + shell.offset(), &catalog).unwrap();
+                assert_eq!(
+                    completion.upstream,
+                    Context {
+                        words: words(&expected),
+                        cursor: expected_cursor + shell.offset(),
+                    }
+                );
+            }
+        }
+    }
+
+    #[test]
     fn native_shell_adapters_receive_exact_upstream_context() {
         use std::os::unix::ffi::OsStringExt;
 
-        let catalog: Catalog = serde_json::from_str(
+        let catalog = serde_json::from_str::<Catalog>(
             r#"{"remote":{"target_host":"server"},"switch":{"target_host":"collision"}}"#,
         )
+        .unwrap()
+        .with_local_hostname(crate::config::hostname, || Kind::Nixos)
         .unwrap();
         for shell in [Shell::Bash, Shell::Zsh] {
             for (input, cursor, expected, expected_cursor) in [

@@ -1,3 +1,6 @@
 {
-  imports = [ ./hm-compat ];
+  imports = [
+    ./hm-compat
+    ./hm/bootrstrap.nix
+  ];
 }

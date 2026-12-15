@@ -7,6 +7,7 @@ let
     ./modules/project-arguments.nix
     ./modules/host-assembly.nix
     ./modules/graphical-home.nix
+    ./modules/hm-bootstrap.nix
     ./modules/niri-swaylock.nix
     ./modules/nixos-cli-module.nix
     ./modules/codex-service.nix
@@ -50,6 +51,7 @@ let
     ./pkgs/specd.nix
     ./pkgs/specd-bootstrap.nix
     ./pkgs/nixos-cli.nix
+    ./pkgs/nixos-cli-home.nix
   ];
   tests = builtins.listToAttrs (
     map (file: {

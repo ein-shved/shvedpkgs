@@ -45,7 +45,11 @@ impl Fixture {
         fs::create_dir(&cwd).unwrap();
         fs::create_dir(&bin).unwrap();
         let catalog = directory.join("catalog.json");
-        fs::write(&catalog, serde_json::json!({"remote": host}).to_string()).unwrap();
+        fs::write(
+            &catalog,
+            serde_json::json!({"remote": host, (common::hostname()): {}}).to_string(),
+        )
+        .unwrap();
         let mock = bin.join("nixos-rebuild");
         fs::write(
             &mock,
@@ -155,7 +159,7 @@ fn host() -> serde_json::Value {
 }
 
 #[test]
-fn runtime_hostname_alias_executes_locally_without_modifying_the_catalog() {
+fn configured_hostname_executes_locally_without_modifying_the_catalog() {
     let hostname = common::hostname();
     let uid = Command::new(executable("id")).arg("-u").output().unwrap();
     assert!(uid.status.success());
@@ -164,7 +168,10 @@ fn runtime_hostname_alias_executes_locally_without_modifying_the_catalog() {
     } else {
         vec!["--sudo", "switch"]
     };
-    for catalog in [serde_json::json!({}), serde_json::json!({"remote": host()})] {
+    for catalog in [
+        serde_json::json!({(hostname.clone()): {}}),
+        serde_json::json!({(hostname.clone()): {}, "remote": host()}),
+    ] {
         let fixture = Fixture::new(host());
         let original = catalog.to_string();
         fs::write(&fixture.catalog, &original).unwrap();
@@ -172,7 +179,7 @@ fn runtime_hostname_alias_executes_locally_without_modifying_the_catalog() {
             fixture.success(&args, &expected);
             assert_eq!(fs::read_to_string(&fixture.catalog).unwrap(), original);
         }
-        // An explicit target remains an upstream override for the local alias.
+        // An explicit target remains an upstream override for the local host.
         fixture.success(
             &[&hostname, "test", "--target-host=root@override"],
             &["test", "--target-host=root@override"],

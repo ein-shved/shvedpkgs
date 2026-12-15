@@ -1,25 +1,23 @@
 #![deny(warnings, missing_docs)]
 
-//! Manage local and named NixOS rebuilds.
+//! Manage local and named NixOS systems and Home Manager environments.
 
-use nixos_cli::{cli, completion, config::Catalog, deployment};
+use nixos_cli::{
+    cli, completion,
+    config::{Catalog, Kind},
+    deployment, home,
+};
 
 fn main() -> anyhow::Result<()> {
     let catalog = Catalog::from_env()?;
     if completion::from_env(&catalog)? {
         return Ok(());
     }
-    let invocation = match cli::parse(std::env::args_os(), catalog.names()) {
-        Ok(invocation) => invocation,
-        Err(error) => error.exit(),
-    };
-    let name = match &invocation.target {
-        cli::Target::Local => None,
-        cli::Target::Host(name) => Some(name.as_str()),
-    };
-    let target_config = catalog.resolve(name)?;
-    Err(
-        anyhow::Error::new(deployment::exec(target_config, &invocation.rebuild_args))
-            .context("cannot execute nixos-rebuild"),
-    )
+    let invocation =
+        cli::parse(std::env::args_os(), catalog.names()).unwrap_or_else(|error| error.exit());
+    let resolved = catalog.resolve_invocation(invocation)?;
+    match resolved.host.kind {
+        Kind::Home => home::run(resolved),
+        Kind::Nixos => deployment::run(resolved),
+    }
 }
