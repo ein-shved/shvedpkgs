@@ -3,6 +3,7 @@
   lib,
   pkgs,
   extensions,
+  specialArgs,
   ...
 }:
 let
@@ -32,7 +33,19 @@ let
       ) targets
     )
   );
-  catalog = pkgs.writeText "nixos-cli-catalog.json" (builtins.toJSON (aliases // canonical));
+  catalog = pkgs.writeText "nixos-cli-catalog.json" (
+    builtins.toJSON (
+      aliases // canonical // { ${config.networking.hostName} = local; }
+    )
+  );
+  local =
+    {
+      use_sudo = cfg.useSudo;
+      ask_sudo_password = cfg.askSudoPassword;
+    }
+    // lib.optionalAttrs (specialArgs ? standaloneHome) {
+      kind.home = { };
+    };
 in
 {
   options.programs.nixos-cli = {

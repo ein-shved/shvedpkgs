@@ -12,7 +12,9 @@ _nixos() {
     local CURRENT=${response[1]}
     local result=1
     # The pinned provider invokes its function when sourced in file context.
-    source @upstream@/share/zsh/site-functions/_nixos-rebuild && result=0
+    if (( count )); then
+        source @upstream@/share/zsh/site-functions/_nixos-rebuild && result=0
+    fi
     if (( ${#own} )); then
         compadd -- "${own[@]}" && result=0
     fi

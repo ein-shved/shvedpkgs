@@ -10,8 +10,10 @@ _nixos() {
     own=("${response[@]:count+2}")
     local -a COMP_WORDS=("${response[@]:2:count}")
     local COMP_CWORD=${response[0]}
-    source @upstream@/share/bash-completion/completions/nixos-rebuild.bash
-    _shtab_nixos_rebuild
+    if (( count )); then
+        source @upstream@/share/bash-completion/completions/nixos-rebuild.bash
+        _shtab_nixos_rebuild
+    fi
     COMPREPLY+=("${own[@]}")
     return 0
 }

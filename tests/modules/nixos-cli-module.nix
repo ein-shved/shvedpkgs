@@ -50,7 +50,7 @@ let
     common
     // {
       hosts = {
-        controller = host "controller-static" null {
+        controller = host "module-runtime" null {
           programs.nixos-cli.enable = true;
           security.sudo.wheelNeedsPassword = false;
           user.name = "launcher";
@@ -87,16 +87,17 @@ let
       };
     };
   };
-  collision = final.extend {
-    hosts.runtime = host "module-runtime" "runtime.example" {
-      user.name = "remote-user";
-      programs.nixos-cli.useSudo = false;
+  published = final.extend {
+    hosts.controller = final.hosts.controller // {
+      configs = final.hosts.controller.configs ++ [
+        { programs.nixos-cli.remoteAddress = lib.mkForce "runtime.example"; }
+      ];
     };
   };
   empty = lib.mkExtendableSystems (
     common
     // {
-      hosts.controller = host "empty-static" null { programs.nixos-cli.enable = true; };
+      hosts.controller = host "module-runtime" null { programs.nixos-cli.enable = true; };
     }
   ) { };
   command =
@@ -108,7 +109,7 @@ let
   finalHosts = final.nixosConfigurations;
   invalid = base.extend { hosts.bad = host "bad" "" { }; };
   deselected = final.extend {
-    hosts.controller = host "controller-static" null { programs.nixos-cli.enable = false; };
+    hosts.controller = host "module-runtime" null { programs.nixos-cli.enable = false; };
   };
   disabled = extensions.flake-inputs.nixpkgs.lib.nixosSystem {
     system = pkgs.stdenv.hostPlatform.system;
@@ -158,16 +159,22 @@ testers.runNixOSTest {
         result = machine.succeed("NIXOS_CLI_CONFIG=/missing-caller-catalog " + shlex.quote(binary) + " " + shlex.join(args))
         return json.loads(result)
 
-    def read_catalog(result):
+    def read_catalog(result, expected_local=None):
         path = result["catalog"]
         assert path.startswith("/nix/store/") and path.endswith("nixos-cli-catalog.json"), path
-        return json.loads(machine.succeed("cat " + shlex.quote(path)))
+        settings = json.loads(machine.succeed("cat " + shlex.quote(path)))
+        if expected_local is not None:
+            assert settings["module-runtime"] == expected_local, settings
+        return settings
 
     defaults = ["--recreate-lock-file", "--no-write-lock-file"]
     local = invoke(["switch"])
     assert local["argv"] == defaults + ["switch"], local
-    catalog = read_catalog(local)
+    catalog = read_catalog(
+        local, {"use_sudo": True, "ask_sudo_password": False}
+    )
     expected = {
+        "module-runtime": {"use_sudo": True, "ask_sudo_password": False},
         "alpha": {"target_host": "new.example", "user": "new-user", "use_sudo": True, "ask_sudo_password": True},
         "keyTarget": {"target_host": "key.example", "user": "key-user", "use_sudo": False, "ask_sudo_password": True},
         "duplicateA": {"target_host": "a.example", "user": "alice", "use_sudo": True, "ask_sudo_password": True},
@@ -188,12 +195,17 @@ testers.runNixOSTest {
     assert set(catalog) == set(expected) | {"key-host", "shared-host", "bare-host", "ask-host", "silent-host", "added-host"}, catalog
 
     for name, settings in catalog.items():
-        address = settings["target_host"]
-        if "user" in settings:
-            address = settings["user"] + "@" + address
-        argv = defaults + ["--target-host", address]
-        if settings["use_sudo"]:
-            argv += ["--ask-sudo-password" if settings["ask_sudo_password"] else "--sudo"]
+        argv = defaults.copy()
+        if "target_host" in settings:
+            address = settings["target_host"]
+            if "user" in settings:
+                address = settings["user"] + "@" + address
+            argv += ["--target-host", address]
+            if settings["use_sudo"]:
+                argv += [
+                    "--ask-sudo-password"
+                    if settings["ask_sudo_password"] else "--sudo"
+                ]
         argv += ["switch"]
         result = invoke([name, "switch"])
         assert result["argv"] == argv, (name, result)
@@ -202,21 +214,33 @@ testers.runNixOSTest {
     assert invoke(["module-runtime", "switch"])["argv"] == defaults + ["switch"]
     help_text = machine.succeed("nixos --help")
     assert "module-runtime" in help_text and "added-host" in help_text
-    assert read_catalog(local) == catalog and "module-runtime" not in catalog
+    assert read_catalog(local) == catalog and "controller" not in catalog
 
     empty_binary = "${command empty}/bin/nixos"
     empty_result = invoke(["switch"], empty_binary)
-    assert read_catalog(empty_result) == {}
+    assert read_catalog(empty_result) == {
+        "module-runtime": {"use_sudo": True, "ask_sudo_password": True}
+    }
     assert invoke(["module-runtime", "switch"], empty_binary)["argv"] == defaults + ["switch"]
     assert "module-runtime" in machine.succeed(empty_binary + " --help")
-    assert read_catalog(empty_result) == {}
-
-    collision_binary = "${command collision}/bin/nixos"
-    collision_result = invoke(["module-runtime", "switch"], collision_binary)
-    assert collision_result["argv"] == defaults + ["--target-host", "remote-user@runtime.example", "switch"]
-    assert read_catalog(collision_result)["module-runtime"] == {
-        "target_host": "runtime.example", "user": "remote-user", "use_sudo": False, "ask_sudo_password": True,
+    assert read_catalog(empty_result) == {
+        "module-runtime": {"use_sudo": True, "ask_sudo_password": True}
     }
-    assert invoke(["switch"], collision_binary)["argv"] == defaults + ["switch"]
+
+    published_binary = "${command published}/bin/nixos"
+    published_result = invoke(["module-runtime", "switch"], published_binary)
+    assert published_result["argv"] == defaults + ["switch"]
+    published_catalog = read_catalog(published_result)
+    assert published_catalog["module-runtime"] == catalog["module-runtime"]
+    assert published_catalog["controller"] == {
+        "target_host": "runtime.example", "user": "launcher",
+        "use_sudo": True, "ask_sudo_password": False,
+    }
+    assert invoke(["controller", "switch"], published_binary)["argv"] == (
+        defaults + [
+            "--target-host", "launcher@runtime.example", "--sudo", "switch",
+        ]
+    )
+    assert invoke(["switch"], published_binary)["argv"] == defaults + ["switch"]
   '';
 }

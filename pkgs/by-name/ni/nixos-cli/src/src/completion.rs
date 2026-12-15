@@ -4,7 +4,12 @@ use std::ffi::OsString;
 use std::io::{self, Write};
 use std::os::unix::ffi::OsStrExt;
 
-use crate::{cli, config::Catalog};
+use clap::CommandFactory;
+
+use crate::{
+    cli,
+    config::{Catalog, Kind},
+};
 
 /// Select the private completion protocol instead of executing a deployment.
 pub const COMPLETION_ENV: &str = "NIXOS_CLI_COMPLETE";
@@ -48,10 +53,49 @@ fn complete(
 
     // Only words before the cursor have been committed. An exact current host
     // remains a candidate until the user advances to the next argument.
-    let selected = cursor > 1 && words[1] != "--" && catalog.names().any(|name| words[1] == name);
+    let selected_name = if cursor > 1 && words[1] != "--" {
+        catalog.names().find(|&name| words[1] == name)
+    } else {
+        None
+    };
+    let selected = selected_name.is_some();
     let start = 1 + usize::from(selected);
     let boundary = cursor > start && words[start] == "--";
     let upstream_start = start + usize::from(boundary);
+
+    let target = match selected_name {
+        Some(name) => catalog.resolve_named(name),
+        None => catalog.resolve(None),
+    }
+    .map_err(io::Error::other)?;
+    let is_home = matches!(target.kind, Kind::Home { .. });
+    if is_home {
+        let partial = &words[cursor];
+        let mut command = cli::HomeCommand::command().no_binary_name(false);
+        let arguments = std::iter::once(OsString::from("nixos"))
+            .chain(words[upstream_start..].iter().cloned())
+            .collect::<Vec<_>>();
+        let mut candidates: Vec<_> = clap_complete::engine::complete(
+            &mut command,
+            arguments,
+            cursor - upstream_start + 1,
+            None,
+        )?
+        .into_iter()
+        .map(|candidate| candidate.get_value().to_owned())
+        .collect();
+        if !selected && !boundary && cursor == start {
+            candidates.extend(catalog.names().map(OsString::from));
+        }
+        candidates.retain(|candidate| candidate.as_bytes().starts_with(partial.as_bytes()));
+        return Ok(Completion {
+            upstream: Context {
+                words: Vec::new(),
+                cursor: 0,
+            },
+            candidates,
+        });
+    }
 
     let candidates = if !boundary && cursor == start {
         let names: Vec<_> = if selected {
@@ -145,14 +189,15 @@ mod tests {
 
     #[test]
     fn candidates_follow_catalog_and_cli_boundary() {
-        let catalog = Catalog::from_env().unwrap();
-        let local = catalog.names().next().unwrap();
-        let catalog: Catalog = serde_json::from_value(serde_json::json!({
-            local: {"target_host": "local.example"},
+        let local = crate::config::hostname().unwrap();
+        let catalog = serde_json::from_value::<Catalog>(serde_json::json!({
+            &local: {},
             "remote": {"target_host": "remote.example"},
             "switch": {"target_host": "collision.example"},
             "remote host's": {"target_host": "quoted.example"}
         }))
+        .unwrap()
+        .with_local_hostname(crate::config::hostname, || Kind::Nixos)
         .unwrap();
         let candidates = |args: &[&str], cursor| {
             complete(Shell::Bash, words(args), cursor, &catalog)
@@ -160,7 +205,7 @@ mod tests {
                 .candidates
         };
         let first = candidates(&["nixos", ""], 1);
-        for name in [local, "remote", "switch", "remote host's"] {
+        for name in [local.as_str(), "remote", "switch", "remote host's"] {
             assert!(first.contains(&name.into()), "{first:?}");
         }
         assert!(candidates(&["nixos", "rem"], 1).contains(&"remote".into()));
@@ -188,9 +233,11 @@ mod tests {
     fn native_shell_adapters_receive_exact_upstream_context() {
         use std::os::unix::ffi::OsStringExt;
 
-        let catalog: Catalog = serde_json::from_str(
+        let catalog = serde_json::from_str::<Catalog>(
             r#"{"remote":{"target_host":"server"},"switch":{"target_host":"collision"}}"#,
         )
+        .unwrap()
+        .with_local_hostname(crate::config::hostname, || Kind::Nixos)
         .unwrap();
         for shell in [Shell::Bash, Shell::Zsh] {
             for (input, cursor, expected, expected_cursor) in [

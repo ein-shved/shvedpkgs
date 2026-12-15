@@ -2,24 +2,74 @@
 
 use std::ffi::OsString;
 
-use clap::{error::ErrorKind, Command, CommandFactory, FromArgMatches, Parser};
+use clap::{error::ErrorKind, Args, Command, CommandFactory, FromArgMatches, Parser, ValueEnum};
 
-/// Target selected from the caller-provided host catalog.
+/// Operation supported by a standalone Home Manager environment.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+pub enum HomeOperation {
+    /// Build the selected home without applying it.
+    Build,
+    /// Activate the selected home.
+    Switch,
+}
+
+/// Standalone HM command syntax, shared by execution and completion.
+#[derive(Debug, Args)]
+pub struct HomeArguments {
+    /// Build the home or apply it as the current user.
+    #[arg(value_enum)]
+    pub operation: HomeOperation,
+    /// Configuration source and optional home key.
+    #[arg(long, value_name = "SOURCE[#HOME]", value_hint = clap::ValueHint::DirPath, allow_hyphen_values = true)]
+    pub flake: Option<OsString>,
+}
+
+#[derive(Parser)]
+#[command(
+    name = "nixos",
+    version,
+    no_binary_name = true,
+    args_override_self = true,
+    about = "Build or apply a standalone Home Manager environment"
+)]
+pub(crate) struct HomeCommand {
+    #[command(flatten)]
+    arguments: HomeArguments,
+}
+
+/// Parse a selected HM command.
+///
+/// # Errors
+///
+/// Returns clap usage errors, including display errors for help and version.
+pub fn parse_home(invocation: &Invocation) -> Result<HomeArguments, clap::Error> {
+    HomeCommand::try_parse_from(invocation.command_line()).map(|command| command.arguments)
+}
+
+/// Local or named target selection.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Target {
-    /// Rebuild the local host.
+    /// Select the configured local target.
     Local,
     /// Rebuild the catalog host with this name.
     Host(String),
 }
 
-/// A selected target and its upstream rebuild arguments.
+/// Generic arguments for target resolution, without source evaluation.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Invocation {
     /// Local target or the selected catalog host.
     pub target: Target,
-    /// Ordered upstream arguments in their native OS representation.
-    pub rebuild_args: Vec<OsString>,
+    /// First opaque command word, before backend-specific interpretation.
+    pub command: OsString,
+    /// Opaque words after the command, in their original order and OS form.
+    pub tail: Vec<OsString>,
+}
+
+impl Invocation {
+    pub(crate) fn command_line(&self) -> impl Iterator<Item = &OsString> {
+        std::iter::once(&self.command).chain(&self.tail)
+    }
 }
 
 #[derive(Parser)]
@@ -27,14 +77,15 @@ pub struct Invocation {
     name = "nixos",
     display_name = "nixos",
     version,
-    about = "Manage local and named NixOS rebuilds",
+    about = "Manage local and named NixOS systems and Home Manager homes",
     override_usage = "nixos [HOST] [--] [NIXOS_REBUILD_ARGS]...",
     disable_help_subcommand = true,
     subcommand_value_name = "HOST",
     subcommand_help_heading = "Hosts",
     after_help = "Only the first argument can select a host from the supplied catalog.\n\
                   A leading -- bypasses host selection. Help and version options apply\n\
-                  only before upstream arguments or --."
+                  only before upstream arguments or --.\n\
+                  Home Manager targets support build and switch, with --flake SOURCE[#HOME]."
 )]
 struct Cli {
     /// Arguments passed unchanged to nixos-rebuild
@@ -87,6 +138,9 @@ pub(crate) fn command(host_names: impl IntoIterator<Item = impl Into<String>>) -
 ///
 /// Returns clap parsing errors. Help, version and empty upstream arguments return
 /// display errors with a successful exit code, which callers can print or exit with.
+///
+/// The command and its tail are opaque; host-specific parsing belongs to
+/// the selected backend.
 pub fn parse(
     argv: impl IntoIterator<Item = impl Into<OsString> + Clone>,
     host_names: impl IntoIterator<Item = impl Into<String>>,
@@ -109,9 +163,12 @@ pub fn parse(
         ));
     }
 
+    let mut arguments = rebuild_args.into_iter();
+    let command = arguments.next().expect("upstream arguments are nonempty");
     Ok(Invocation {
         target,
-        rebuild_args,
+        command,
+        tail: arguments.collect(),
     })
 }
 
@@ -119,12 +176,83 @@ pub fn parse(
 mod tests {
     use super::*;
 
+    #[test]
+    fn local_home_schema_parses_only_operation_and_source() {
+        for (arguments, expected_source) in [
+            (vec!["switch"], None),
+            (vec!["switch", "--flake", "source"], Some("source")),
+            (vec!["--flake", "source", "switch"], Some("source")),
+        ] {
+            let invocation = parse(
+                std::iter::once("nixos").chain(arguments),
+                std::iter::empty::<String>(),
+            )
+            .unwrap();
+            let arguments = parse_home(&invocation).unwrap();
+            assert_eq!(arguments.operation, HomeOperation::Switch);
+            assert_eq!(arguments.flake, expected_source.map(OsString::from));
+        }
+    }
+
+    #[test]
+    fn invocation_splits_command_from_its_opaque_tail() {
+        for (args, hosts, command, tail) in [
+            (
+                vec!["switch", "--flake", "source"],
+                vec![],
+                "switch",
+                vec!["--flake", "source"],
+            ),
+            (
+                vec!["work", "switch", "--flake", "source"],
+                vec![],
+                "work",
+                vec!["switch", "--flake", "source"],
+            ),
+            (
+                vec!["work", "switch", "--flake", "source"],
+                vec!["work"],
+                "switch",
+                vec!["--flake", "source"],
+            ),
+        ] {
+            let argv = std::iter::once("nixos").chain(args.iter().copied());
+            let invocation = parse(argv, hosts.iter().copied()).unwrap();
+            assert_eq!(invocation.command, command);
+            assert_eq!(invocation.tail, tail);
+        }
+    }
+
+    #[test]
+    fn leading_separator_preserves_the_local_invocation() {
+        let ordinary = parse(
+            ["nixos", "work", "switch", "--flake", "source"],
+            std::iter::empty::<String>(),
+        )
+        .unwrap();
+        let local = parse(
+            ["nixos", "--", "work", "switch", "--flake", "source"],
+            std::iter::empty::<String>(),
+        )
+        .unwrap();
+        assert_eq!(ordinary, local);
+    }
+
+    #[test]
+    fn selected_home_schema_consumes_source_before_the_operation() {
+        let invocation = parse(["nixos", "work", "--flake", "source", "switch"], ["work"]).unwrap();
+        let home = parse_home(&invocation).unwrap();
+        assert_eq!(home.operation, HomeOperation::Switch);
+        assert_eq!(home.flake, Some("source".into()));
+    }
+
     fn assert_invocation(argv: &[&str], hosts: &[&str], target: Target, upstream: &[&str]) {
         assert_eq!(
             parse(argv.iter().copied(), hosts.iter().copied()).unwrap(),
             Invocation {
                 target,
-                rebuild_args: upstream.iter().map(OsString::from).collect(),
+                command: upstream[0].into(),
+                tail: upstream[1..].iter().map(OsString::from).collect(),
             },
         );
     }
@@ -135,7 +263,8 @@ mod tests {
         let argv = ["nixos", "сервер", "switch"];
         let expected = Invocation {
             target: Target::Host("сервер".into()),
-            rebuild_args: vec!["switch".into()],
+            command: "switch".into(),
+            tail: vec![],
         };
         assert_eq!(parse(argv, &names).unwrap(), expected);
         assert_eq!(parse(argv, names).unwrap(), expected);
@@ -151,7 +280,8 @@ mod tests {
             parse(["nixos", "gerrit", "switch"], names()).unwrap(),
             Invocation {
                 target: Target::Host("gerrit".into()),
-                rebuild_args: vec!["switch".into()],
+                command: "switch".into(),
+                tail: vec![],
             },
         );
         let error = parse(["nixos", "gerrit"], names()).unwrap_err();
@@ -401,7 +531,9 @@ mod tests {
         assert_eq!(
             parse(argv, std::iter::empty::<String>())
                 .unwrap()
-                .rebuild_args,
+                .command_line()
+                .cloned()
+                .collect::<Vec<_>>(),
             upstream.map(OsString::from),
         );
     }
@@ -421,7 +553,8 @@ mod tests {
                 parse(argv, ["gerrit"]).unwrap(),
                 Invocation {
                     target: Target::Local,
-                    rebuild_args: upstream,
+                    command: upstream[0].clone(),
+                    tail: upstream[1..].to_vec(),
                 },
             );
         }
@@ -433,7 +566,8 @@ mod tests {
             parse(argv, ["gerrit"]).unwrap(),
             Invocation {
                 target: Target::Host("gerrit".into()),
-                rebuild_args: upstream,
+                command: upstream[0].clone(),
+                tail: upstream[1..].to_vec(),
             },
         );
     }

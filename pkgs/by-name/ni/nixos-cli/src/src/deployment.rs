@@ -5,7 +5,18 @@ use std::io;
 use std::os::unix::process::CommandExt;
 use std::process::Command;
 
-use crate::config::HostConfig;
+use crate::config::{HostConfig, ResolvedInvocation};
+
+/// Execute a resolved NixOS invocation.
+///
+/// # Errors
+///
+/// Returns a launch error if nixos-rebuild cannot replace this process.
+pub fn run(resolved: ResolvedInvocation) -> anyhow::Result<()> {
+    let arguments: Vec<_> = resolved.invocation.command_line().cloned().collect();
+    Err(anyhow::Error::new(exec(&resolved.host, &arguments))
+        .context("cannot execute nixos-rebuild"))
+}
 
 // POSIX uid_t is an unsigned 32-bit integer on the supported Nix platforms.
 extern "C" {
@@ -31,17 +42,17 @@ fn is_arguments_contains(arguments: &[OsString], names: &[&str]) -> bool {
 ///
 /// A successful exec never returns. Otherwise, returns the operating system's
 /// launch error. The caller retains its environment, directory and standard IO.
-pub fn exec(host: Option<&HostConfig>, args: &[OsString]) -> io::Error {
+pub fn exec(host: &HostConfig, args: &[OsString]) -> io::Error {
     let mut command = Command::new("nixos-rebuild");
     command.args(["--recreate-lock-file", "--no-write-lock-file"]);
     let is_contains = |names: &[&str]| is_arguments_contains(args, names);
 
     // An explicit target replaces both the catalog address and its sudo policy.
     if !is_contains(&["--target-host"]) {
-        let (sudo, ask_password) = if let Some(host) = host {
+        let (sudo, ask_password) = if let Some(target_host) = &host.target_host {
             let address = match &host.user {
-                Some(user) => format!("{user}@{}", host.target_host),
-                None => host.target_host.clone(),
+                Some(user) => format!("{user}@{target_host}"),
+                None => target_host.clone(),
             };
             command.args(["--target-host", &address]);
             (host.use_sudo, host.ask_sudo_password)

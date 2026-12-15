@@ -7,6 +7,7 @@
   nixos-rebuild,
   nix,
   gitMinimal,
+  openssh,
   catalog ? null,
 }:
 
@@ -23,7 +24,13 @@ rustPlatform.buildRustPackage {
   ];
   postInstall = ''
     wrapProgram $out/bin/nixos \
-      --prefix PATH : ${lib.makeBinPath [ nixos-rebuild ]} \
+      --prefix PATH : ${
+        lib.makeBinPath [
+          nixos-rebuild
+          (lib.getBin nix)
+          openssh
+        ]
+      } \
       ${lib.optionalString (
         catalog != null
       ) "--set NIXOS_CLI_CONFIG ${lib.escapeShellArg (toString catalog)}"}

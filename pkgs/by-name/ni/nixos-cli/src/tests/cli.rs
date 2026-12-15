@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use nixos_cli::{
     cli::{self, Target},
-    config::{Catalog, Error, HostConfig, CATALOG_ENV},
+    config::{Catalog, Error, HostConfig, Kind, CATALOG_ENV},
 };
 
 mod common;
@@ -78,55 +78,86 @@ fn empty_invocation_shows_help_successfully() {
 #[test]
 fn catalog_decodes_settings_and_resolves_only_the_selected_target() {
     let fixture = Fixture::new(
-        r#"{
+        &serde_json::json!({
             "сервер": {"target_host": "server.example"},
+            "local": {"target_host": "literal-local.example"},
+            "hosts": {"target_host": "literal-hosts.example"},
+            "home": {"kind": {"home": {}}, "target_host": "home.example"},
             "gerrit": {
                 "target_host": "192.0.2.10",
                 "user": "operator",
                 "use_sudo": true
-            }
-        }"#,
+            },
+            (common::hostname()): {},
+        })
+        .to_string(),
     );
     let catalog = Catalog::from_path(&fixture.0).unwrap();
-    let mut expected_names = vec!["gerrit".to_owned(), "сервер".to_owned(), common::hostname()];
+    let mut expected_names = vec![
+        "gerrit".to_owned(),
+        "сервер".to_owned(),
+        "local".to_owned(),
+        "hosts".to_owned(),
+        "home".to_owned(),
+        common::hostname(),
+    ];
     expected_names.sort();
     expected_names.dedup();
     let mut names = catalog.names().collect::<Vec<_>>();
     names.sort();
     assert_eq!(names, expected_names);
-    assert_eq!(catalog.resolve(None).unwrap(), None);
+    assert_eq!(catalog.resolve(None).unwrap(), &HostConfig::default());
+    for (name, address) in [
+        ("local", "literal-local.example"),
+        ("hosts", "literal-hosts.example"),
+    ] {
+        assert_eq!(
+            catalog.resolve_named(name).unwrap().target_host.as_deref(),
+            Some(address)
+        );
+    }
     assert_eq!(
-        catalog.resolve(Some("сервер")).unwrap(),
-        Some(&HostConfig {
-            target_host: "server.example".into(),
+        catalog.resolve_named("сервер").unwrap(),
+        &HostConfig {
+            kind: Kind::Nixos,
+            target_host: Some("server.example".into()),
             user: None,
             use_sudo: true,
             ask_sudo_password: true,
-        }),
+        },
     );
     let invocation = cli::parse(["nixos", "gerrit", "switch"], catalog.names()).unwrap();
-    assert_eq!(invocation.rebuild_args, ["switch"]);
+    assert_eq!(invocation.command, "switch");
+    assert!(invocation.tail.is_empty());
     let Target::Host(name) = invocation.target else {
         panic!("catalog name must select a remote target");
     };
     assert_eq!(
-        catalog.resolve(Some(&name)).unwrap(),
-        Some(&HostConfig {
-            target_host: "192.0.2.10".into(),
+        catalog.resolve_named(&name).unwrap(),
+        &HostConfig {
+            kind: Kind::Nixos,
+            target_host: Some("192.0.2.10".into()),
             user: Some("operator".into()),
             use_sudo: true,
             ask_sudo_password: true,
-        }),
+        },
     );
     assert!(matches!(
-        catalog.resolve(Some("ger")),
+        catalog.resolve_named("ger"),
         Err(Error::UnknownHost(name)) if name == "ger",
     ));
 }
 
 #[test]
 fn env_catalog_populates_root_help_and_named_help_and_version() {
-    let fixture = Fixture::new(r#"{"gerrit": {"target_host": "192.0.2.10"}}"#);
+    let fixture = Fixture::new(
+        &serde_json::json!({
+            "gerrit": {"target_host": "192.0.2.10"},
+            "home": {"kind": {"home": {}}, "target_host": "home.example"},
+            (common::hostname()): {},
+        })
+        .to_string(),
+    );
     for args in [&["--help"][..], &["gerrit"], &["gerrit", "--help"]] {
         let output = binary()
             .env(CATALOG_ENV, &fixture.0)
@@ -151,6 +182,18 @@ fn env_catalog_populates_root_help_and_named_help_and_version() {
         concat!("nixos ", env!("CARGO_PKG_VERSION"), "\n"),
     );
     assert!(output.stderr.is_empty());
+    let output = binary()
+        .env(CATALOG_ENV, &fixture.0)
+        .env("NIXOS_CLI_COMPLETE", "bash")
+        .args(["1", "nixos", ""])
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    assert!(output.stdout.starts_with(b"1\0"));
+    assert!(output
+        .stdout
+        .split(|byte| *byte == 0)
+        .any(|word| word == b"home"));
 }
 
 #[test]
@@ -184,11 +227,17 @@ fn malformed_catalogs_report_the_file_and_fail_before_deployment() {
     for json in [
         "{",
         "[]",
+        "[{}]",
+        "[{},{}]",
         "null",
-        r#"{"gerrit": {}}"#,
         r#"{"gerrit": null}"#,
         r#"{"gerrit": {"target_host": "host", "use_sudo": "yes"}}"#,
+        r#"{"gerrit": {"target_host": null}}"#,
+        r#"{"gerrit": {"target_host": "host", "use_sudo": null}}"#,
+        r#"{"gerrit": {"target_host": "host", "ask_sudo_password": null}}"#,
         r#"{"gerrit": {"target_host": "host", "use_sudoo": true}}"#,
+        r#"{"hosts":{},"local":{"use_sudo":null}}"#,
+        r#"{"hosts":1}"#,
     ] {
         let fixture = Fixture::new(json);
         assert!(matches!(
