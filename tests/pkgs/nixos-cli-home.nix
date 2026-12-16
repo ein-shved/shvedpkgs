@@ -4,6 +4,7 @@
   pkgs,
   testers,
   nixos-cli,
+  fresh ? false,
 }:
 let
   project = lib.mkExtendableSystems {
@@ -27,6 +28,7 @@ let
             };
             hm = {
               home.bootstrap.enable = true;
+              home.bootstrap.debianIntegration = true;
               home.emptyActivationPath = false;
               targets.genericLinux.gpu.enable = true;
               programs.bash.enable = true;
@@ -85,6 +87,9 @@ let
     else:
         assert child.exitstatus is not None and child.exitstatus != 0
   '';
+  helperRepository = (work.pkgs.debian-vm.override (old: {
+    packages = (old.packages or [ ]) ++ [ "swaylock" "fuse3" ];
+  })).packageRepository;
   registration = pkgs.closureInfo {
     rootPaths = [
       work.activationPackage
@@ -93,7 +98,7 @@ let
       source
       python
       passwordDriver
-    ];
+    ] ++ lib.optional fresh helperRepository;
   };
   prepare = pkgs.writeShellScript "prepare-debian-home-deployment" ''
     set -eux
@@ -114,17 +119,29 @@ let
     fi
     touch /run/hm-deployment-ready
   '';
-  makeDebian = import ../modules/fixtures/standalone-hm/debian12.nix { inherit lib pkgs; };
+  makeDebian = import ../modules/fixtures/standalone-hm/debian.nix {
+    inherit lib;
+  };
   gpu = work.config.targets.genericLinux.gpu;
   installed = lib.findFirst (p: (p.pname or "") == "nixos-cli")
     (throw "CLI not installed") work.config.home.packages;
 in
 testers.runNixOSTest {
-  name = "nixos-cli-home";
+  name = "nixos-cli-home${lib.optionalString fresh "-first-deployment"}";
   nodes.machine =
     { config, ... }:
     let
-      debian = makeDebian { backdoorUnit = config.systemd.units."backdoor.service".unit; };
+      debian = makeDebian {
+        vm = if fresh then work.pkgs.debian-vm else work.pkgs.debian-hm-vm;
+        backdoorText = config.systemd.units."backdoor.service".text;
+        scripts = lib.optional fresh ''
+          rm -f /etc/apt/sources.list
+          rm -f /etc/apt/sources.list.d/*
+          printf '%s\n' \
+            'deb [trusted=yes] file:${helperRepository} ./' \
+            > /etc/apt/sources.list
+        '';
+      };
     in
     {
       virtualisation = {
@@ -139,12 +156,11 @@ testers.runNixOSTest {
         diskImage = "debian.qcow2";
         mountHostNixStore = true;
         qemu.forceAccel = false;
-        qemu.options = [ "-drive file=${debian.seed},format=raw,if=virtio,readonly=on,index=1" ];
         additionalPaths = [
           registration
           source
           bootstrap
-        ];
+        ] ++ lib.optional fresh helperRepository;
       };
       systemd.services.backdoor.unitConfig.RequiresMountsFor = [ "/nix/store" ];
       systemd.services.backdoor.requires = [ "hm-debian-prepare.service" ];
@@ -161,7 +177,7 @@ testers.runNixOSTest {
       subprocess.run([
           "${pkgs.qemu}/bin/qemu-img", "create", "-f", "qcow2", "-F", "qcow2",
           "-b", "${nodes.machine.system.build.debianTestImage}",
-          str(machine.state_dir / "debian.qcow2"), "12G",
+          str(machine.state_dir / "debian.qcow2"),
       ], check=True)
       shutil.copyfile("${prepare}", machine.shared_dir / "hm-debian-prepare")
       start_all()
@@ -169,7 +185,7 @@ testers.runNixOSTest {
           "test -e /run/hm-deployment-ready", timeout=900
       )
       machine.wait_for_unit("nix-daemon.socket")
-      machine.succeed(". /etc/os-release; test \"$ID:$VERSION_ID\" = debian:12")
+      machine.succeed(". /etc/os-release; test \"$ID:$VERSION_ID\" = debian:13")
 
       def user(command):
           return "su - fixture -c " + shlex.quote(command)
@@ -192,28 +208,48 @@ testers.runNixOSTest {
       source = "--flake /home/fixture/.config/home-manager"
       build = user(bare + " work build " + source)
       switch = user(bare + " work switch " + source)
-      machine.succeed(
-          "test ! -e /run/opengl-driver; "
-          "test ! -e /etc/tmpfiles.d/non-nixos-gpu.conf"
-      )
+      fresh = ${if fresh then "True" else "False"}
+      if fresh:
+          machine.succeed(
+              "test ! -e /home/fixture/.deployment-generation",
+              "test ! -e /run/opengl-driver",
+              "test ! -e /etc/tmpfiles.d/non-nixos-gpu.conf",
+              "test ! -x /usr/bin/swaylock",
+              "test ! -x /usr/bin/fusermount3",
+          )
+      else:
+          assert machine.succeed(
+              "cat /home/fixture/.deployment-generation"
+          ).strip() == "A"
+          machine.succeed("test -L /run/opengl-driver")
       machine.succeed(build, timeout=180)
-      machine.succeed(
-          "test ! -e /home/fixture/.deployment-generation; "
-          "test ! -e /run/opengl-driver"
-      )
       machine.succeed(
           user("DRY_RUN=1 " + bare + " work switch " + source), timeout=180
       )
-      machine.succeed("test ! -e /home/fixture/.deployment-generation",
-                      "test ! -e /run/opengl-driver",
-                      "test ! -e /etc/tmpfiles.d/non-nixos-gpu.conf")
       machine.succeed(user(bare + " --help"))
       machine.succeed(user(
           "NIXOS_CLI_COMPLETE=bash " + bare + " 1 nixos " + shlex.quote("")
       ))
-      machine.succeed("test ! -e /run/opengl-driver")
+      if fresh:
+          machine.succeed(
+              "test ! -e /home/fixture/.deployment-generation",
+              "test ! -e /run/opengl-driver",
+              "test ! -e /etc/tmpfiles.d/non-nixos-gpu.conf",
+          )
+      else:
+          assert machine.succeed(
+              "cat /home/fixture/.deployment-generation"
+          ).strip() == "A"
+          machine.succeed(
+              "rm ${gpu.nixStateDirectory}/gcroots/non-nixos-gpu.conf"
+          )
       machine.fail(switch, timeout=180)
-      machine.succeed("test ! -e /home/fixture/.deployment-generation")
+      if fresh:
+          machine.succeed("test ! -e /home/fixture/.deployment-generation")
+      else:
+          assert machine.succeed(
+              "cat /home/fixture/.deployment-generation"
+          ).strip() == "A"
 
       allow_setup(True)
       machine.succeed(switch, timeout=180)
@@ -240,6 +276,10 @@ testers.runNixOSTest {
           ).strip() == "/etc/tmpfiles.d/non-nixos-gpu.conf"
       )
 
+      machine.succeed("test -x /usr/bin/swaylock",
+                      "test -x /usr/bin/fusermount3")
+
+      ${lib.optionalString (!fresh) ''
       # Disable admin access: matching persistent preparation must be reused.
       allow_setup(False)
       installed = "${lib.getBin installed}/bin/nixos"
@@ -317,5 +357,6 @@ testers.runNixOSTest {
           machine.succeed("cat /home/fixture/.deployment-generation").strip()
           == "B"
       )
+      ''}
     '';
 }

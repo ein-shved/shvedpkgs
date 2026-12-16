@@ -1,0 +1,17 @@
+{
+  "base": {
+    "url": "https://cloud.debian.org/images/cloud/trixie/20261209-2687/debian-13-generic-amd64-20261209-2687.qcow2",
+    "hash": "sha512-V8Q7gN36HQl7vJfUyt4bE+aAS70pLlKTVKWr5JLkOk+bIV847GIpzVF2Icqilw+6eQWj31t4ad4m+qQuWtd3lQ=="
+  },
+  "snapshot": "20261215T000000Z",
+  "indexes": [
+    {
+      "url": "https://snapshot.debian.org/archive/debian/20261215T000000Z/dists/trixie/main/binary-amd64/Packages.xz",
+      "sha256": "be3d7d96a040eda0505c1808cccc67f183bbc05dff0842c50f88e6c396557412"
+    },
+    {
+      "url": "https://snapshot.debian.org/archive/debian-security/20261215T000000Z/dists/trixie-security/main/binary-amd64/Packages.xz",
+      "sha256": "9f7ebbcdfbc988e3ec0f096aa4760af609a3fedd8867e9781ebd130d172fdb6e"
+    }
+  ]
+}
