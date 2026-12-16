@@ -86,13 +86,12 @@ let
     set -eux
     if [[ ! -e /var/lib/hm-debian-fixture/ready ]]; then
       /usr/bin/nix-store --load-db < ${registration}/registration
-      ${preparePass}
       mkdir -p /var/lib/hm-debian-fixture
       touch /var/lib/hm-debian-fixture/ready
     fi
     touch /run/hm-debian-ready
   '';
-  makeDebian = import ./fixtures/standalone-hm/debian12.nix { inherit lib pkgs; };
+  makeDebian = import ./fixtures/standalone-hm/debian.nix { inherit lib; };
   policyProbe = pkgs.writeText "effective-browser-policy.py" ''
     import json
     import time
@@ -156,7 +155,18 @@ testers.runNixOSTest {
     { config, ... }:
     let
       debian = makeDebian {
-        backdoorUnit = config.systemd.units."backdoor.service".unit;
+        vm = home.pkgs.debian-gnome-hm-vm;
+        backdoorText = config.systemd.units."backdoor.service".text;
+        packages = [ "swaylock" "fuse3" ];
+        scripts = [ ''
+          systemctl set-default multi-user.target
+          pam-auth-update --package
+          cat >> /etc/pam.d/login <<'EOF'
+          auth optional pam_gnome_keyring.so
+          session optional pam_gnome_keyring.so auto_start
+          EOF
+          ${preparePass}
+        '' ];
       };
     in
     {
@@ -178,7 +188,6 @@ testers.runNixOSTest {
         qemu.forceAccel = false;
         qemu.options = [
           "-vga none -device virtio-vga-gl -display sdl,gl=on"
-          "-drive file=${debian.seed},format=raw,if=virtio,readonly=on,index=1"
         ];
         additionalPaths = [
           home.activationPackage
@@ -193,7 +202,6 @@ testers.runNixOSTest {
       # Only the launch description uses NixOS. The guest boots Debian's own
       # root filesystem, kernel and init; the backdoor is fixture transport.
       system.build.debianTestImage = debian.image;
-      system.build.debianTestPrerequisites = debian.prerequisites;
     };
   testScript =
     { nodes }:
@@ -243,13 +251,18 @@ testers.runNixOSTest {
       subprocess.run([
           "${pkgs.qemu}/bin/qemu-img", "create", "-f", "qcow2", "-F", "qcow2",
         "-b", "${nodes.machine.system.build.debianTestImage}",
-        str(machine.state_dir / "debian.qcow2"), "16G"
+        str(machine.state_dir / "debian.qcow2")
       ], check=True)
       shutil.copyfile("${prepare}", machine.shared_dir / "hm-debian-prepare")
       start_all()
       machine.wait_until_succeeds("test -e /run/hm-debian-ready", timeout=900)
-      machine.succeed(". /etc/os-release; test \"$ID:$VERSION_ID\" = debian:12")
+      machine.succeed(". /etc/os-release; test \"$ID:$VERSION_ID\" = debian:13")
       machine.succeed("grep -F Debian /proc/version; test -x /usr/bin/swaylock")
+      machine.succeed(
+          "test -L /home/fixture/.nix-profile",
+          "test -f /home/fixture/.config/niri/config.kdl",
+          "test ! -e /etc/sudoers.d/hm-image-*",
+      )
 
       uid = machine.succeed("id -u fixture").strip()
 
@@ -330,9 +343,8 @@ testers.runNixOSTest {
           assert pid != "0"
           assert machine.succeed(f"readlink /proc/{pid}/exe").strip().startswith(package + "/")
       machine.fail(user("systemctl --user is-active pipewire-pulse.service"))
-      # TODO: Secret Service store and dependent lookup checks are deferred
-      # for Debian #1035061; Secret Service credentials remain unverified.
-      # https://bugs.debian.org/1035061
+      # Secret Service storage and dependent lookups remain unverified;
+      # the real pass/GPG credential path above is covered separately.
 
       repeated = machine.succeed(user("${home.activationPackage}/activate"), timeout=180)
       assert "Missing or outdated distribution policy:" not in repeated
@@ -558,8 +570,10 @@ testers.runNixOSTest {
               assert not cleanup_errors, cleanup_errors
       session_diagnostics()
       assert machine.succeed(user("systemctl --user show waybar.service -p NRestarts --value")).strip() == "0"
-      machine.succeed(niri("action screenshot-screen --path /tmp/debian12-graphical-home.png"))
-      machine.wait_until_succeeds("test -s /tmp/debian12-graphical-home.png")
-      machine.copy_from_machine("/tmp/debian12-graphical-home.png")
+      machine.succeed(niri(
+          "action screenshot-screen --path /tmp/debian13-graphical-home.png"
+      ))
+      machine.wait_until_succeeds("test -s /tmp/debian13-graphical-home.png")
+      machine.copy_from_machine("/tmp/debian13-graphical-home.png")
     '';
 }

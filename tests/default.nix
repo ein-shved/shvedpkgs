@@ -52,6 +52,7 @@ let
     ./pkgs/specd-bootstrap.nix
     ./pkgs/nixos-cli.nix
     ./pkgs/nixos-cli-home.nix
+    ./pkgs/nixos-cli-home-first-deployment.nix
   ];
   tests = builtins.listToAttrs (
     map (file: {
