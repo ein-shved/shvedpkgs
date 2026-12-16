@@ -126,7 +126,6 @@ let
             locker
           ]
           # "wpaperd"
-          "swaync"
           "udiskie"
         ]
       );

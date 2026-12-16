@@ -31,7 +31,6 @@ in
       udiskie
       waybar
       wl-clipboard
-      swaynotificationcenter
     ];
 
     hm = lib.mkIf config.programs.hyprland.enable {
@@ -61,7 +60,6 @@ in
             exec-once = hypridle
             exec-once = hyprpaper
             exec-once = udiskie
-            exec-once = swaync
 
             # Source a file (multi-file configs)
             # source = ~/.config/hypr/myColors.conf

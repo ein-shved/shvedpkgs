@@ -362,6 +362,10 @@ testers.runNixOSTest {
       machine.succeed("test -e /dev/dri/card0 && test -e /dev/dri/renderD128")
       unit_paths = machine.succeed(user("systemctl --user show -p UnitPath --value")).split()
       assert "${cfg.xdg.dataHome}/systemd/user" in unit_paths, unit_paths
+      swaync_unit = machine.succeed(
+          user("systemctl --user show swaync.service -p FragmentPath --value")
+      ).strip()
+      assert swaync_unit
 
       def session_diagnostics(extra=None):
           diagnostics = {
@@ -434,6 +438,11 @@ testers.runNixOSTest {
           notification_server = shlex.split(machine.succeed(user("busctl --user --auto-start=no call org.freedesktop.Notifications /org/freedesktop/Notifications org.freedesktop.Notifications GetServerInformation"), timeout=15))
           assert len(notification_server) == 5 and notification_server[:3] == ["ssss", "SwayNotificationCenter", "ErikReider"], notification_server
           print("Notification server:", notification_server)
+          machine.succeed(user("systemctl --user is-active swaync.service"))
+          swaync_exec = machine.succeed(
+              user("systemctl --user show swaync.service -p ExecStart --value")
+          )
+          assert "${lib.getExe cfg.services.swaync.package}" in swaync_exec
       except Exception:
           session_diagnostics()
           raise
