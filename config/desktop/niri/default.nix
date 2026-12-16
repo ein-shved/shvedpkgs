@@ -18,7 +18,6 @@ in
         niri-launch-terminal
         niri-integration
         pavucontrol
-        swaynotificationcenter
         udiskie
         waybar
         wayidle

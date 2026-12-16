@@ -35,6 +35,7 @@ in
       networkmanagerapplet
     ];
     hm = mkGraphic {
+      services.swaync.enable = true;
       home.pointerCursor = {
         gtk.enable = true;
         package = pkgs.all-themes;
