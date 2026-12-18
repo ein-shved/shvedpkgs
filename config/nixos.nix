@@ -5,7 +5,6 @@
     ./applications
     ./applications/editors/nixvim
     ./applications/emulators/wine
-    ./applications/media/yandex-music.nix
     ./applications/misc/prusa-slicer
     ./applications/misc/translate-shell
     ./applications/networking/browsers/google-chrome
