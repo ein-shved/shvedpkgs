@@ -10,7 +10,7 @@ stdenv.mkDerivation {
   name = "kl-certificates";
   src = fetchurl {
     url = "https://vpnhelp.kaspersky.com/applications/certificates.zip";
-    hash = "sha256-ppgMGO1dXHrPO1XiNVld9neA8aqbE6h7lsAZ7V0G794=";
+    hash = "sha256-d+rLRur0IwuP1j+gu+ZGeebqFueIVZ3kCdYiqf0m/34=";
   };
 
   nativeBuildInputs = [

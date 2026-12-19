@@ -1,7 +1,6 @@
 {
   lib,
   callPackage,
-  linkFarmFromDrvs,
 }:
 let
   cases = [
@@ -58,5 +57,5 @@ let
 in
 tests
 // {
-  allTests = linkFarmFromDrvs "all-tests" (builtins.attrValues tests);
+  checks = tests;
 }

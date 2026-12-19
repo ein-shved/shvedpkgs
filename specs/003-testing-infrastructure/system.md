@@ -91,17 +91,23 @@ References: [REQ-002](requirements.md#req-002-exercise-project-capabilities-in-n
 
 # Test Suite
 
+Registered project test derivations are published as:
+
+```nix
+checks.<defaultSystem>.<case>
+packages.<defaultSystem>.projectTests.<case>
+```
+
 The test registry explicitly lists module and package test cases.
-Each file accepts concrete `callPackage` dependencies and
-calls `testers.runNixOSTest`. The registry calls each file with `callPackage`
-and names its result after the file's basename, without the `.nix` suffix.
+Each case accepts `callPackage` dependencies and uses `testers.runNixOSTest`.
+The registry names each result after its basename without the `.nix` suffix.
 
-The collection is exposed as `projectTests` through the by-name mechanism.
-Its `allTests` attribute aggregates all tests and is used as the flake check
-`checks.<system>.tests`.
-Individual cases remain available under `packages.<system>.projectTests.<case>`.
+The by-name `projectTests` package retains its per-case aliases.
+Its `checks` member contains only the registered test derivations.
+The flake publishes `projectTests.checks` as its checks for `defaultSystem`.
 
-External project users can add their own checks through `extend`.
+External `extend { checks = { ... }; }` contributions merge into these
+checks, with supplied names taking precedence.
 
 References: [REQ-002](requirements.md#req-002-exercise-project-capabilities-in-nixos-tests),
 [REQ-003](requirements.md#req-003-preserve-existing-package-and-test-use).

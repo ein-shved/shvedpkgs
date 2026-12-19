@@ -136,6 +136,6 @@
       hosts = import ./hosts;
       inherit mkSystem defaultSystem;
       defaultHost = "generic";
-      checks.${defaultSystem}.tests = flake-inputs.self.packages.${defaultSystem}.projectTests.allTests;
+      checks.${defaultSystem} = flake-inputs.self.packages.${defaultSystem}.projectTests.checks;
     } { };
 }
