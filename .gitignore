@@ -2,6 +2,7 @@ secrets/
 secrets.nix
 nda/
 nda.nix
+modules/services/authelia/sync-users/target/
 
 !tests/modules/stubs/private-values/secrets/
 !tests/modules/stubs/private-values/secrets/*.age
