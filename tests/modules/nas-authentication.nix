@@ -14,12 +14,42 @@ testers.runNixOSTest {
   requiredFeatures.kvm = false;
   nodes.machine =
     { pkgs, ... }:
+    let
+      tls = pkgs.runCommand "nas-test-tls" { } ''
+        mkdir -p "$out"
+        ${lib.getExe pkgs.openssl} req -x509 -newkey rsa:2048 -nodes \
+          -keyout ca.key -out "$out/ca.pem" -days 36500 \
+          -subj /CN=NAS-test-CA \
+          -addext basicConstraints=critical,CA:TRUE \
+          -addext keyUsage=critical,keyCertSign,cRLSign
+        ${lib.getExe pkgs.openssl} req -new -newkey rsa:2048 -nodes \
+          -keyout "$out/key.pem" -out server.csr -subj /CN=home.shved.org
+        cat > extensions.cnf <<'EOF'
+        basicConstraints=critical,CA:FALSE
+        keyUsage=critical,digitalSignature,keyEncipherment
+        extendedKeyUsage=serverAuth
+        subjectAltName=DNS:home.shved.org
+        EOF
+        ${lib.getExe pkgs.openssl} x509 -req -in server.csr \
+          -CA "$out/ca.pem" -CAkey ca.key -CAcreateserial \
+          -out "$out/cert.pem" -days 36500 -extfile extensions.cnf
+      '';
+      music = pkgs.runCommand "nas-test-music.flac" { } ''
+        ${lib.getExe pkgs.ffmpeg} -f lavfi -i sine=frequency=440 \
+          -t 1 -metadata title="NAS test song" -metadata artist="NAS" \
+          -metadata album="Integration" -f flac "$out"
+      '';
+    in
     {
       imports = [
         ../../config/services/nas/authelia
+        ../../config/services/nas/authelia/oidc.nix
         ../../config/services/nas/authelia/users.nix
+        ../../config/services/nas/api-key-generator
         ../../config/services/nas/nginx
+        ../../config/services/suboxide
       ];
+      virtualisation.memorySize = 2048;
       hardware.isNas = true;
       user = {
         name = "resident";
@@ -27,11 +57,24 @@ testers.runNixOSTest {
         mail = "resident@example.test";
       };
       networking.extraHosts = "127.0.0.1 home.shved.org";
-      environment.systemPackages = [ pkgs.yq-go ];
+      services.mediaStore = "/media";
+      users.groups.navidrome = { };
+      users.users.navidrome = {
+        isSystemUser = true;
+        group = "navidrome";
+      };
+      services.authelia.instances.nas.users = {
+        excluded.enable = true;
+        portal-only = {
+          enable = true;
+          groups = [ "apiKeyManagement" ];
+        };
+      };
       environment.etc."locale-fixture".source =
         pkgs.mkAutheliaLocales fixtureTranslations;
 
-      # Disposable TLS input; this test never contacts ACME or Cloudflare.
+      # Disposable TLS and music; no live ACME, secrets or media are used.
+      security.pki.certificateFiles = [ "${tls}/ca.pem" ];
       security.acme.certs = lib.mkForce { };
       users.groups.acme = { };
       services.nginx.virtualHosts."home.shved.org" = {
@@ -51,11 +94,21 @@ testers.runNixOSTest {
           UMask = "0077";
         };
         script = ''
-          ${lib.getExe pkgs.openssl} req -x509 -newkey rsa:2048 -nodes \
-            -keyout /run/test-tls/key.pem -out /run/test-tls/cert.pem \
-            -days 1 -subj /CN=home.shved.org
+          cp ${tls}/{cert,key}.pem /run/test-tls/
         '';
       };
+      systemd.services.api-key-generator.environment = {
+        SSL_CERT_FILE = "/etc/ssl/certs/ca-certificates.crt";
+      };
+      systemd.tmpfiles.rules = [
+        "d /media/Music2 0750 navidrome navidrome -"
+        "C /media/Music2/test.flac 0640 navidrome navidrome - ${music}"
+      ];
+      environment.etc."nas-portal.py".source = ./nas-portal.py;
+      environment.systemPackages = [
+        pkgs.yq-go
+        (pkgs.python3.withPackages (ps: [ ps.requests ]))
+      ];
     };
 
   testScript = ''
@@ -136,12 +189,60 @@ testers.runNixOSTest {
     users = json.loads(machine.succeed(
         "yq -o=json . /var/lib/authelia-nas/users.yaml"
     ))["users"]
-    assert set(users) == {"resident"}
+    assert set(users) == {"resident", "excluded", "portal-only"}
     user = users["resident"]
     assert user["displayname"] == "NAS Resident"
     assert user["email"] == "resident@example.test"
-    assert user["groups"] == ["admin"]
+    assert user["groups"] == ["admin", "apiKeyManagement", "suboxide"]
     assert user["disabled"] is False
     assert user["password"]
+
+    # Install only disposable passwords into the actual managed runtime file.
+    password = (
+        "$argon2id$v=19$m=65536,t=3,p=4$2ohUAfh9yetl+utr4tLcCQ$"
+        "AsXx0VlwjvNnCsa70u4HKZvFkC8Gwajr2pHGKcND/xs"
+    )
+    import shlex
+
+    machine.succeed(
+        "yq -i " + shlex.quote('.users[].password = "' + password + '"')
+        + " /var/lib/authelia-nas/users.yaml"
+    )
+    state = "/var/lib/authelia-nas/"
+    secrets = [
+        state + "oidc-signing.pem",
+        state + "oidc-hmac.secret",
+        state + "oidc-clients/client-api-key-generator/secret",
+        state + "oidc-clients/client-api-key-generator/digest",
+    ]
+    checksum = "sha256sum " + " ".join(secrets)
+    original = machine.succeed(checksum)
+    discovery = json.loads(machine.succeed(
+        "curl -fsS https://home.shved.org/auth/"
+        ".well-known/openid-configuration"
+    ))
+    assert discovery["issuer"] == "https://home.shved.org/auth", discovery
+    machine.succeed("systemctl restart authelia-nas api-key-generator")
+    machine.wait_for_open_port(8080, timeout=60)
+    assert machine.succeed(checksum) == original
+    machine.fail("runuser -u navidrome -- cat " + secrets[2])
+
+    machine.wait_for_unit("suboxide.service")
+    suboxide = "runuser -u navidrome -- suboxide "
+    machine.succeed(suboxide + "folder add --name Test --path /media/Music2")
+    machine.succeed(suboxide + "scan")
+    machine.succeed("python /etc/nas-portal.py", timeout=300)
+
+    machine.succeed("systemctl restart authelia-nas")
+    machine.wait_for_open_port(8080, timeout=30)
+    redirect = machine.succeed("curl -fsSI http://127.0.0.1:8080/keys/")
+    assert "/keys/auth/login" in redirect, redirect
+    assert machine.succeed(checksum) == original
+    response = machine.succeed(
+        "curl -fsSG http://127.0.0.1:4040/rest/ping "
+        "--data-urlencode apiKey@/tmp/nas-portal-key "
+        "--data f=json --data v=1.16.1 --data c=nas-integration"
+    )
+    assert json.loads(response)["subsonic-response"]["status"] == "ok"
   '';
 }

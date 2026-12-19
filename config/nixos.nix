@@ -41,7 +41,9 @@
     ./services/home-assistant
     ./services/matrix/continuwuity
     ./services/matrix/livekit
+    ./services/nas/api-key-generator
     ./services/nas/authelia
+    ./services/nas/authelia/oidc.nix
     ./services/nas/authelia/users.nix
     ./services/nas/ftp
     ./services/nas/nginx

@@ -78,9 +78,28 @@ in
           };
           secrets = mkOption {
             type = types.submodule {
-              options.generate.enable = lib.mkEnableOption (
-                "initial JWT and encryption key generation for local SQLite"
-              );
+              options.generate = {
+                enable = lib.mkEnableOption (
+                  "initial secret generation for local SQLite"
+                );
+                oidcClients = mkOption {
+                  type = types.attrsOf (types.nullOr types.str);
+                  default = { };
+                  apply = lib.mapAttrs (
+                    clientId: directory:
+                    if directory == null then
+                      "/var/lib/${serviceName config}/oidc-clients/"
+                      + "client-${lib.strings.escapeURL clientId}"
+                    else
+                      directory
+                  );
+                  description = ''
+                    OIDC client IDs mapped to runtime directories containing
+                    generated secret and digest files. Null selects a private
+                    instance directory; explicit directory strings override it.
+                  '';
+                };
+              };
             };
           };
         };
@@ -100,6 +119,24 @@ in
               lib.mkIf (config.enable && config.secrets.generate.enable)
               (lib.mkDefault (
                 "/var/lib/${serviceName config}/storage.secret"
+              ));
+            oidcHmacSecretFile =
+              lib.mkIf (
+                config.enable
+                && config.secrets.generate.enable
+                && config.secrets.generate.oidcClients != { }
+              )
+              (lib.mkDefault (
+                "/var/lib/${serviceName config}/oidc-hmac.secret"
+              ));
+            oidcIssuerPrivateKeyFile =
+              lib.mkIf (
+                config.enable
+                && config.secrets.generate.enable
+                && config.secrets.generate.oidcClients != { }
+              )
+              (lib.mkDefault (
+                "/var/lib/${serviceName config}/oidc-signing.pem"
               ));
           };
         };
@@ -238,6 +275,76 @@ in
               temporary_key=""
             done
           '';
+        })
+        (lib.mkIf (instance.enable && instance.secrets.generate.enable) {
+          preStart = lib.mkOrder 450 (
+            ''
+              set +x
+              umask 077
+              temporary=""
+              trap 'test -z "$temporary" || rm -rf -- "$temporary"' EXIT
+            ''
+            + lib.optionalString (
+              instance.secrets.oidcHmacSecretFile != null
+            ) ''
+              oidc_file=${
+                lib.escapeShellArg instance.secrets.oidcHmacSecretFile
+              }
+              if [[ ! -e "$oidc_file" && ! -L "$oidc_file" ]]; then
+                temporary=$(
+                  mktemp --tmpdir="$(dirname -- "$oidc_file")" \
+                    .authelia-oidc.XXXXXX
+                )
+                openssl rand -hex 64 > "$temporary"
+                mv -nT -- "$temporary" "$oidc_file"
+                rm -f -- "$temporary"
+                temporary=""
+              fi
+            ''
+            + lib.optionalString (
+              instance.secrets.oidcIssuerPrivateKeyFile != null
+            ) ''
+              oidc_file=${
+                lib.escapeShellArg instance.secrets.oidcIssuerPrivateKeyFile
+              }
+              if [[ ! -e "$oidc_file" && ! -L "$oidc_file" ]]; then
+                temporary=$(
+                  mktemp --tmpdir="$(dirname -- "$oidc_file")" \
+                    .authelia-oidc.XXXXXX
+                )
+                openssl genpkey -algorithm RSA \
+                  -pkeyopt rsa_keygen_bits:4096 -out "$temporary"
+                mv -nT -- "$temporary" "$oidc_file"
+                rm -f -- "$temporary"
+                temporary=""
+              fi
+            ''
+            + lib.concatMapStrings (directory: ''
+              client_directory=${lib.escapeShellArg directory}
+              if [[ ! -e "$client_directory" &&
+                    ! -L "$client_directory" ]]; then
+                mkdir -p -m 0700 -- "$(dirname -- "$client_directory")"
+                temporary=$(
+                  mktemp -d --tmpdir="$(dirname -- "$client_directory")" \
+                    .authelia-client.XXXXXX
+                )
+                credentials=$(
+                  ${lib.getExe instance.package} crypto hash generate \
+                    pbkdf2 --random --random.length 64 \
+                    --random.charset alphanumeric
+                )
+                printf '%s\n' "$credentials" \
+                  | sed -n 's/^Random Password: //p' > "$temporary/secret"
+                printf '%s\n' "$credentials" \
+                  | sed -n 's/^Digest: //p' > "$temporary/digest"
+                test -s "$temporary/secret"
+                test -s "$temporary/digest"
+                mv -nT -- "$temporary" "$client_directory"
+                rm -rf -- "$temporary"
+                temporary=""
+              fi
+            '') (lib.attrValues instance.secrets.generate.oidcClients)
+          );
         })
       ])
     ) cfg.instances;

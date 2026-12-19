@@ -25,3 +25,28 @@ Passwords and hashes must stay outside public Nix configuration.
 - THEN the current password hash is preserved
 - AND the configured metadata and group memberships stay unchanged
 - AND passwords and hashes remain outside public Nix configuration
+
+## REQ-002: API-key generation portal
+
+The NAS must provide a portal for generating API keys for different services.
+
+### Scenario: Key generation for a selected service
+
+- GIVEN a service is connected to the portal
+- WHEN an authorized user requests an API key for that service
+- THEN the portal provides a key usable by that service
+
+### Scenario: Central authentication
+
+- WHEN a user signs in to the portal
+- THEN the central authentication server authenticates the user
+- AND successful authentication returns the user to the portal
+
+## REQ-003: Music service
+
+The NAS must provide a music service.
+
+### Scenario: Music playback
+
+- WHEN a user selects music available on the NAS
+- THEN the music service lets the user listen to that music

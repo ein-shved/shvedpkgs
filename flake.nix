@@ -6,6 +6,10 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
+    api-key-generator = {
+      url = "git+file:///home/shved/Projects/rust/api-key-generator";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     agenix = {
       url = "github:ryantm/agenix";
       inputs = {
@@ -72,6 +76,7 @@
         nix-index-database.nixosModules.nix-index
         nixos-generators.nixosModules.all-formats
         disco.nixosModules.default
+        flake-inputs.api-key-generator.nixosModules.default
 
         {
           nixpkgs.overlays = [

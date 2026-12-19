@@ -20,6 +20,26 @@
         "type": "github"
       }
     },
+    "api-key-generator": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797714954,
+        "narHash": "sha256-J4Fg6nPiWGaX4keT6E/NCPpN21ildyzkkdSFHFW153g=",
+        "ref": "refs/heads/master",
+        "rev": "dad9d021cc83550abb1276469a2958ea950830c8",
+        "revCount": 21,
+        "type": "git",
+        "url": "file:///home/shved/Projects/rust/api-key-generator"
+      },
+      "original": {
+        "type": "git",
+        "url": "file:///home/shved/Projects/rust/api-key-generator"
+      }
+    },
     "disco": {
       "inputs": {
         "nixpkgs": [
@@ -297,6 +317,7 @@
     "root": {
       "inputs": {
         "agenix": "agenix",
+        "api-key-generator": "api-key-generator",
         "disco": "disco",
         "home-manager": "home-manager",
         "niri": "niri",
