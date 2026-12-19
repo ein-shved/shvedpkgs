@@ -20,6 +20,7 @@
     ./media
     ./os-specific/linux/keyutils
     ./security/ca.nix
+    ./services/authelia
     ./services/codex
     ./services/gerrit
     ./services/navidrome
