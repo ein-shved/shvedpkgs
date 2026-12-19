@@ -48,6 +48,12 @@ let
 
   backend = instance: instance.settings.authentication_backend or { };
   filePath = instance: (backend instance).file.path or null;
+  sqlitePath = instance: instance.settings.storage.local.path or null;
+  keyFiles = instance: [
+    instance.secrets.jwtSecretFile
+    instance.secrets.storageEncryptionKeyFile
+  ];
+
 in
 {
   options.services.authelia.instances = mkOption {
@@ -70,12 +76,31 @@ in
             default = [ ];
             description = "Declared group names for managed Authelia accounts.";
           };
+          secrets = mkOption {
+            type = types.submodule {
+              options.generate.enable = lib.mkEnableOption (
+                "initial JWT and encryption key generation for local SQLite"
+              );
+            };
+          };
         };
         config = {
           settings = lib.mkIf (config.enable && config.users != null) {
             authentication_backend.file.path = lib.mkDefault (
               "/var/lib/${serviceName config}/users.yaml"
             );
+          };
+          secrets = {
+            jwtSecretFile =
+              lib.mkIf (config.enable && config.secrets.generate.enable)
+              (lib.mkDefault (
+                "/var/lib/${serviceName config}/jwt.secret"
+              ));
+            storageEncryptionKeyFile =
+              lib.mkIf (config.enable && config.secrets.generate.enable)
+              (lib.mkDefault (
+                "/var/lib/${serviceName config}/storage.secret"
+              ));
           };
         };
       })
@@ -89,6 +114,8 @@ in
         let
           prefix = "services.authelia.instances.${name}";
           path = filePath instance;
+          sqlite = sqlitePath instance;
+          storage = instance.settings.storage or { };
         in
         [
           {
@@ -123,6 +150,25 @@ in
               settings.authentication_backend.file.path as a runtime string.
             '';
           }
+          {
+            assertion =
+              if instance.enable && instance.secrets.generate.enable then
+                lib.all (file: file != null) (keyFiles instance)
+              else
+                true;
+            message = "${prefix}: both secret file paths are required.";
+          }
+          {
+            assertion =
+              if instance.enable && instance.secrets.generate.enable then
+                builtins.isString sqlite
+                && sqlite != ""
+                && (storage.mysql or null) == null
+                && (storage.postgres or null) == null
+              else
+                true;
+            message = "${prefix}: a local SQLite storage path is required.";
+          }
         ]
       ) cfg.instances
     );
@@ -139,8 +185,8 @@ in
           }
         );
       in
-      lib.nameValuePair (serviceName instance) (
-        lib.mkIf (instance.enable && instance.users != null) {
+      lib.nameValuePair (serviceName instance) (lib.mkMerge [
+        (lib.mkIf (instance.enable && instance.users != null) {
           path = [ instance.package ];
           restartTriggers = [ manifest ];
           preStart = lib.mkBefore ''
@@ -151,8 +197,49 @@ in
               ]
             }
           '';
-        }
-      )
+        })
+        (lib.mkIf (instance.enable && instance.secrets.generate.enable) {
+          path = [ pkgs.openssl ];
+          preStart = lib.mkOrder 400 ''
+            set +x
+            umask 077
+            sqlite_file=${lib.escapeShellArg (sqlitePath instance)}
+            key_files=(
+              ${lib.escapeShellArgs (keyFiles instance)}
+            )
+
+            if [[ -e "$sqlite_file" || -L "$sqlite_file" ]]; then
+              for key_file in "''${key_files[@]}"; do
+                if [[ ! -e "$key_file" ]]; then
+                  echo "Authelia: missing secret for existing SQLite" >&2
+                  exit 1
+                fi
+              done
+            fi
+
+            temporary_key=""
+            trap '
+              if [[ -n "$temporary_key" ]]; then
+                rm -f -- "$temporary_key"
+              fi
+            ' EXIT
+            for key_file in "''${key_files[@]}"; do
+              if [[ -e "$key_file" || -L "$key_file" ]]; then
+                continue
+              fi
+              temporary_key=$(
+                mktemp \
+                  --tmpdir="$(dirname -- "$key_file")" \
+                  .authelia-key.XXXXXX
+              )
+              openssl rand -hex 64 > "$temporary_key"
+              mv -nT -- "$temporary_key" "$key_file"
+              rm -f -- "$temporary_key"
+              temporary_key=""
+            done
+          '';
+        })
+      ])
     ) cfg.instances;
   };
 }
