@@ -9,6 +9,7 @@ let
     ./modules/codex-service.nix
     ./modules/codex-config.nix
     ./modules/authelia.nix
+    ./modules/nas-authentication.nix
     ./modules/freecad-mcp
     ./modules/prusaslicer-mcp
     ./modules/cifs-keyutils.nix

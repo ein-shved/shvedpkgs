@@ -18,13 +18,8 @@ testers.runNixOSTest {
           email = "fixture@example.test";
           groups = [ "residents" ];
         };
-        secrets = {
-          generate.enable = true;
-          jwtSecretFile = "${state}/jwt.secret";
-          storageEncryptionKeyFile = "${state}/storage.secret";
-        };
+        secrets.generate.enable = true;
         settings = {
-          authentication_backend.file.path = "${state}/users.yaml";
           access_control.default_policy = "one_factor";
           session = {
             cookies = [
