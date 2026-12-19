@@ -41,7 +41,10 @@
     ./services/home-assistant
     ./services/matrix/continuwuity
     ./services/matrix/livekit
+    ./services/nas/authelia
+    ./services/nas/authelia/users.nix
     ./services/nas/ftp
+    ./services/nas/nginx
     ./services/nas/upnp
     ./services/navidrome
     ./services/suboxide

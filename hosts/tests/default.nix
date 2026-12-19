@@ -42,6 +42,7 @@
         user = {
           name = "nas";
           humanName = "Nas";
+          mail = "nas@example.test";
           password = "nas";
         };
         home.enable = true;
