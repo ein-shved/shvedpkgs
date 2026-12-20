@@ -1,0 +1,7 @@
+--- a/src/preload/local-settings.ts
++++ b/src/preload/local-settings.ts
+@@ -88,3 +88,3 @@ const env = {
+     SERVER_TYPE,
+-    SERVER_URL: process.env.SERVER_URL ?? 'http://',
++    SERVER_URL: process.env.SERVER_URL ?? 'https://',
+     START_MAXIMIZED: undefined as boolean | undefined,
