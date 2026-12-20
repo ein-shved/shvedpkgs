@@ -73,7 +73,7 @@ assert anonymous.status_code == 302, anonymous.text
 assert anonymous.headers["Location"].startswith(AUTH)
 
 denied = login("excluded")
-for path in ("", "keys", "auth/login", "assets/htmx-2.0.11.min.js"):
+for path in ("", "keys", "assets/htmx-2.0.11.min.js"):
     response = denied.get(PORTAL + path, allow_redirects=False, timeout=30)
     assert response.status_code == 403, (path, response.status_code)
 

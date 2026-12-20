@@ -50,3 +50,10 @@ The NAS must provide a music service.
 
 - WHEN a user selects music available on the NAS
 - THEN the music service lets the user listen to that music
+
+### Scenario: Web interface with SSO
+
+- WHEN a user opens the music service in a browser
+- THEN the service provides a web interface
+- AND the configured SSO authenticates the user
+- AND the user need not manually obtain or enter an API key

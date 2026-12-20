@@ -24,8 +24,7 @@ in
       baseUrl = "https://${domain}/keys";
       issuer = "https://${domain}/auth";
       clientId = "api-key-generator";
-      clientSecretFile =
-        "${authelia.secrets.generate.oidcClients.${cfg.clientId}}/secret";
+      clientSecretFile = "${authelia.secrets.generate.oidcClients.${cfg.clientId}}/secret";
       suboxideDatabase = suboxide.databasePath;
       inherit (suboxide) user group;
     };
@@ -34,6 +33,10 @@ in
     services.nginx.proxies.${domain}.locations = {
       "= /keys" = proxy;
       "/keys/" = proxy;
+      "= /keys/suboxide/auto-key".upstreamPort = cfg.port;
+      "= /keys/auth/login".upstreamPort = cfg.port;
+      "= /keys/auth/callback".upstreamPort = cfg.port;
+      "= /keys/auth/logout".upstreamPort = cfg.port;
       "= /internal/authelia/authz" = {
         upstreamPort = 9092;
         extraConfig = {
@@ -52,6 +55,7 @@ in
     };
 
     systemd.services.api-key-generator = {
+      environment.SUBOXIDE_ORIGINS = "https://music.shved.org,https://music.shved.org:8443";
       after = [
         "nginx.service"
         "authelia-nas.service"

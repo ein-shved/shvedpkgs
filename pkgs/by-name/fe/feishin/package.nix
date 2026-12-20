@@ -1,8 +1,9 @@
 {
   pkgsOrigin,
   fetchpatch,
+  webVersion ? false,
 }:
-pkgsOrigin.feishin.overrideAttrs (prevAttrs: {
+(pkgsOrigin.feishin.override { inherit webVersion; }).overrideAttrs (prevAttrs: {
   patches = (prevAttrs.patches or [ ]) ++ [
     (fetchpatch {
       name = "feishin-api-key-auth.patch";
@@ -10,5 +11,6 @@ pkgsOrigin.feishin.overrideAttrs (prevAttrs: {
       hash = "sha256-rIoJJcuzWDpwUP7FBaU7rvrEALju39EaFoPK1t6n+54=";
     })
     ./default-https.patch
+    ./portal-sso.patch
   ];
 })

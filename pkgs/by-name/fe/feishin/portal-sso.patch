@@ -1,0 +1,143 @@
+--- a/src/preload/index.d.ts
++++ b/src/preload/index.d.ts
+@@ -4,6 +4,7 @@
+     interface Window {
+         api: PreloadApi;
+         LEGACY_AUTHENTICATION?: boolean;
++        PORTAL_URL?: string;
+         queryLocalFonts?: () => Promise<Font[]>;
+         REMOTE_URL?: string;
+         SERVER_LOCK?: boolean;
+--- a/src/renderer/app.tsx
++++ b/src/renderer/app.tsx
+@@ -16,6 +16,7 @@
+ import { useFullscreenToggle } from '/@/renderer/hooks/use-fullscreen-toggle';
+ import { useNativeMenuSync } from '/@/renderer/hooks/use-native-menu-sync';
+ import { useSyncSettingsToMain } from '/@/renderer/hooks/use-sync-settings-to-main';
++import { PortalAuthentication } from '/@/renderer/features/login/components/portal-authentication';
+ import { AppRouter } from '/@/renderer/router/app-router';
+ import {
+     useCssSettings,
+@@ -59,7 +60,11 @@
+         return null;
+     }
+
+-    return <ThemedApp />;
++    return (
++        <PortalAuthentication>
++            <ThemedApp />
++        </PortalAuthentication>
++    );
+ };
+
+ const ThemedApp = () => {
+--- a/src/renderer/features/login/components/portal-authentication.tsx
++++ b/src/renderer/features/login/components/portal-authentication.tsx
+@@ -0,0 +1,98 @@
++import isElectron from 'is-electron';
++import { PropsWithChildren, useEffect, useState } from 'react';
++
++import { api } from '/@/renderer/api';
++import { useAuthStore } from '/@/renderer/store';
++import { AuthMode, ServerType } from '/@/shared/types/domain-types';
++
++let pendingAuthentication: Promise<null | string> | undefined;
++
++async function authenticate(portal: string): Promise<null | string> {
++    const actions = useAuthStore.getState().actions;
++    actions.setCurrentServer(null);
++    const response = await fetch(`${portal}/suboxide/auto-key`, {
++        credentials: 'include',
++        headers: { Accept: 'application/json' },
++        method: 'POST',
++    });
++    if (response.status === 401) {
++        const login = new URL(`${portal}/auth/login`);
++        login.searchParams.set('return_to', window.location.origin);
++        window.location.assign(login);
++        return null;
++    }
++    if (response.status === 403) {
++        throw new Error('You do not have access to this music service.');
++    }
++    if (!response.ok) {
++        throw new Error('Unable to sign in to the music service.');
++    }
++    const { apiKey, username } = await response.json();
++    if (typeof apiKey !== 'string' || !apiKey || typeof username !== 'string' || !username) {
++        throw new Error('Unable to sign in to the music service.');
++    }
++    const url = window.location.origin;
++    window.SERVER_URL = url;
++    const authenticated = await api.controller.authenticate?.(
++        url,
++        {
++            auth: AuthMode.API_KEY,
++            password: apiKey,
++            username,
++        },
++        ServerType.SUBSONIC,
++    );
++    if (!authenticated || authenticated.username !== username) {
++        throw new Error('Unable to sign in to the music service.');
++    }
++    const server = {
++        ...authenticated,
++        auth: AuthMode.API_KEY,
++        id: `sso:${url}:${username}`,
++        name: window.SERVER_NAME || 'Music',
++        type: ServerType.SUBSONIC,
++        url,
++    };
++    const savedServer = { ...actions.getServer(server.id), ...server };
++    actions.addServer(savedServer);
++    actions.setCurrentServer(savedServer);
++    return server.id;
++}
++
++export const PortalAuthentication = ({ children }: PropsWithChildren) => {
++    const portal = !isElectron() && window.PORTAL_URL?.replace(/\/$/, '');
++    const [ready, setReady] = useState(!portal);
++    const [error, setError] = useState<string>();
++    const [expectedServerId, setExpectedServerId] = useState<null | string>(null);
++    const currentServer = useAuthStore((state) => state.currentServer);
++
++    useEffect(() => {
++        if (!portal) return;
++        let active = true;
++        pendingAuthentication ??= authenticate(portal);
++        pendingAuthentication
++            .then((serverId) => {
++                if (active) {
++                    setExpectedServerId(serverId);
++                    setReady(Boolean(serverId));
++                }
++            })
++            .catch((failure) => {
++                if (active) {
++                    setError(failure instanceof Error ? failure.message : 'Unable to sign in.');
++                }
++            });
++        return () => {
++            active = false;
++        };
++    }, [portal]);
++
++    if (error) return <p role="alert">{error}</p>;
++    if (!ready) return <p role="status">Signing in…</p>;
++    if (portal && currentServer?.id !== expectedServerId) {
++        const login = new URL(`${portal}/auth/login`);
++        login.searchParams.set('return_to', window.location.origin);
++        return <a href={login.toString()}>Sign in with SSO</a>;
++    }
++    return children;
++};
+--- a/src/renderer/global.d.ts
++++ b/src/renderer/global.d.ts
+@@ -1,5 +1,6 @@
+ declare global {
+     interface Window {
++        PORTAL_URL?: string;
+         ANALYTICS_DISABLED?: boolean | string;
+         FS_AUTO_DJ_ALBUM_STRATEGY?: string;
+         FS_AUTO_DJ_ALLOW_DUPLICATES?: string;

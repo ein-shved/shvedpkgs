@@ -27,11 +27,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797714954,
-        "narHash": "sha256-J4Fg6nPiWGaX4keT6E/NCPpN21ildyzkkdSFHFW153g=",
+        "lastModified": 1797768839,
+        "narHash": "sha256-ZtYxidAndrNR2cvXe8AC4ch+rbB2ZGq/ZgDwsCulRXc=",
         "ref": "refs/heads/master",
-        "rev": "dad9d021cc83550abb1276469a2958ea950830c8",
-        "revCount": 21,
+        "rev": "cd168c78f87f7275c5f8a4a13c1ee8312231a81c",
+        "revCount": 22,
         "type": "git",
         "url": "file:///home/shved/Projects/rust/api-key-generator"
       },

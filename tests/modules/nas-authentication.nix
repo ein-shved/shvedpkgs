@@ -36,7 +36,7 @@ testers.runNixOSTest {
       '';
       music = pkgs.runCommand "nas-test-music.flac" { } ''
         ${lib.getExe pkgs.ffmpeg} -f lavfi -i sine=frequency=440 \
-          -t 1 -metadata title="NAS test song" -metadata artist="NAS" \
+          -t 5 -metadata title="NAS test song" -metadata artist="NAS" \
           -metadata album="Integration" -f flac "$out"
       '';
     in
@@ -69,22 +69,27 @@ testers.runNixOSTest {
           enable = true;
           groups = [ "apiKeyManagement" ];
         };
+        music-only = {
+          enable = true;
+          groups = [ "suboxide" ];
+        };
       };
-      environment.etc."locale-fixture".source =
-        pkgs.mkAutheliaLocales fixtureTranslations;
+      environment.etc."locale-fixture".source = pkgs.mkAutheliaLocales fixtureTranslations;
 
       # Disposable TLS and music; no live ACME, secrets or media are used.
       security.pki.certificateFiles = [ "${tls}/ca.pem" ];
       security.acme.certs = lib.mkForce { };
       users.groups.acme = { };
-      services.nginx.virtualHosts = lib.genAttrs [
-        "home.shved.org"
-        "music.shved.org"
-      ] (_: {
+      services.nginx.virtualHosts."home.shved.org" = {
         useACMEHost = lib.mkForce null;
         sslCertificate = "/run/test-tls/cert.pem";
         sslCertificateKey = "/run/test-tls/key.pem";
-      });
+      };
+      services.feishin.nginx.virtualHost = {
+        useACMEHost = lib.mkForce null;
+        sslCertificate = "/run/test-tls/cert.pem";
+        sslCertificateKey = "/run/test-tls/key.pem";
+      };
       systemd.services.test-tls = {
         requiredBy = [ "nginx.service" ];
         before = [ "nginx.service" ];
@@ -108,15 +113,27 @@ testers.runNixOSTest {
         "C /media/Music2/test.flac 0640 navidrome navidrome - ${music}"
       ];
       environment.etc."nas-portal.py".source = ./nas-portal.py;
+      environment.etc."nas-music-browser.py".source = ./nas-music-browser.py;
+      environment.etc."nas-test-ca.pem".source = "${tls}/ca.pem";
+      environment.variables = {
+        SSO_CHROMIUM = lib.getExe pkgs.chromium;
+        NODE_EXTRA_CA_CERTS = "/etc/nas-test-ca.pem";
+      };
       environment.systemPackages = [
         pkgs.yq-go
-        (pkgs.python3.withPackages (ps: [ ps.requests ]))
+        pkgs.chromium
+        pkgs.nssTools
+        (pkgs.python3.withPackages (ps: [
+          ps.requests
+          ps.playwright
+        ]))
       ];
     };
 
   testScript = ''
     import json
     import re
+    import shlex
     from urllib.parse import urljoin
 
     def fixture_locale(language):
@@ -130,6 +147,27 @@ testers.runNixOSTest {
     machine.wait_for_unit("nginx.service")
     machine.wait_for_open_port(443)
     machine.wait_for_open_port(8443)
+
+    for origin in ("https://music.shved.org", "https://music.shved.org:8443"):
+        music_html = machine.succeed("curl -fsS " + origin + "/")
+        assert "Feishin" in music_html, music_html
+        settings = machine.succeed("curl -fsS " + origin + "/settings.js")
+        assert 'window.SERVER_TYPE = "subsonic";' in settings, settings
+        assert 'window.SERVER_URL = "https://music.shved.org";' in settings
+        assert 'window.SERVER_LOCK = "true";' in settings
+        assert 'window.PORTAL_URL = "https://home.shved.org/keys";' in settings
+        settings_headers = machine.succeed("curl -fsSI " + origin + "/settings.js")
+        assert "cache-control: no-store" in settings_headers.lower()
+        deep_link = machine.succeed("curl -fsS " + origin + "/albums")
+        assert deep_link == music_html
+        music_assets = re.findall(r'(?:src|href)="([^"]+)"', music_html)
+        music_assets = [path for path in music_assets
+                        if path.endswith((".js", ".css"))
+                        and path != "/settings.js"]
+        assert music_assets, music_html
+        for path in music_assets:
+            asset = urljoin(origin + "/", path)
+            machine.succeed("curl -fsS " + shlex.quote(asset) + " >/dev/null")
 
     fixture = fixture_locale("en")
     quoted = 'Quoted "name" and literal $(printf unexpected)'
@@ -192,7 +230,7 @@ testers.runNixOSTest {
     users = json.loads(machine.succeed(
         "yq -o=json . /var/lib/authelia-nas/users.yaml"
     ))["users"]
-    assert set(users) == {"resident", "excluded", "portal-only"}
+    assert set(users) == {"resident", "excluded", "portal-only", "music-only"}
     user = users["resident"]
     assert user["displayname"] == "NAS Resident"
     assert user["email"] == "resident@example.test"
@@ -205,8 +243,6 @@ testers.runNixOSTest {
         "$argon2id$v=19$m=65536,t=3,p=4$2ohUAfh9yetl+utr4tLcCQ$"
         "AsXx0VlwjvNnCsa70u4HKZvFkC8Gwajr2pHGKcND/xs"
     )
-    import shlex
-
     machine.succeed(
         "yq -i " + shlex.quote('.users[].password = "' + password + '"')
         + " /var/lib/authelia-nas/users.yaml"
@@ -235,17 +271,25 @@ testers.runNixOSTest {
     machine.succeed(suboxide + "folder add --name Test --path /media/Music2")
     machine.succeed(suboxide + "scan")
     machine.succeed("python /etc/nas-portal.py", timeout=300)
+    machine.succeed("mkdir -p /root/.pki/nssdb")
+    machine.succeed("certutil -N --empty-password -d sql:/root/.pki/nssdb")
+    machine.succeed(
+        "certutil -A -n nas-test-ca -t 'C,,' -d sql:/root/.pki/nssdb "
+        "-i /etc/nas-test-ca.pem"
+    )
+    machine.succeed("python /etc/nas-music-browser.py", timeout=600)
 
     machine.succeed("systemctl restart authelia-nas")
     machine.wait_for_open_port(8080, timeout=30)
     redirect = machine.succeed("curl -fsSI http://127.0.0.1:8080/keys/")
     assert "/keys/auth/login" in redirect, redirect
     assert machine.succeed(checksum) == original
-    response = machine.succeed(
-        "curl -fsSG https://music.shved.org/rest/ping "
-        "--data-urlencode apiKey@/tmp/nas-portal-key "
-        "--data f=json --data v=1.16.1 --data c=nas-integration"
-    )
-    assert json.loads(response)["subsonic-response"]["status"] == "ok"
+    for origin in ("https://music.shved.org", "https://music.shved.org:8443"):
+        response = machine.succeed(
+            "curl -fsSG " + origin + "/rest/ping "
+            "--data-urlencode apiKey@/tmp/nas-portal-key "
+            "--data f=json --data v=1.16.1 --data c=nas-integration"
+        )
+        assert json.loads(response)["subsonic-response"]["status"] == "ok"
   '';
 }

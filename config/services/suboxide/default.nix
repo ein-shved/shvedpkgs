@@ -19,9 +19,20 @@ in
       autoScan = true;
       listenAddress = "127.0.0.1";
     };
-    services.nginx.proxies = lib.mkIf cfg.enable {
-      ${domain} = {
-        extraConfig = {
+    services.feishin = lib.mkIf cfg.enable {
+      enable = true;
+      inherit domain;
+      settings = {
+        ANALYTICS_DISABLED = "true";
+        PORTAL_URL = "https://home.shved.org/keys";
+        SERVER_NAME = "Music";
+        SERVER_TYPE = "subsonic";
+        SERVER_URL = "https://${domain}";
+        SERVER_LOCK = "true";
+      };
+      nginx = {
+        enable = true;
+        virtualHost = {
           forceSSL = true;
           useACMEHost = domain;
           listen = [
@@ -42,8 +53,10 @@ in
             }
           ];
         };
-        locations."/".upstreamPort = cfg.port;
       };
+    };
+    services.nginx.proxies = lib.mkIf cfg.enable {
+      ${domain}.locations."/rest/".upstreamPort = cfg.port;
     };
     security.acme = lib.mkIf httpsEnabled {
       acceptTerms = true;
