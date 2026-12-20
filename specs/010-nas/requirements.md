@@ -57,3 +57,9 @@ The NAS must provide a music service.
 - THEN the service provides a web interface
 - AND the configured SSO authenticates the user
 - AND the user need not manually obtain or enter an API key
+
+### Scenario: Last.fm synchronization
+
+- WHEN a user enables Last.fm synchronization in the music web interface
+- THEN they can connect their Last.fm account there
+- AND their subsequent music listens are scrobbled to that account

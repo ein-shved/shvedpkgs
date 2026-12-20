@@ -12,6 +12,7 @@ in
   config = lib.mkIf config.hardware.isNas {
     services.suboxide = {
       enable = true;
+      environmentFile = lib.mkDefault config.age.secrets.lastfm.path;
       user = config.services.navidrome.user;
       group = config.services.navidrome.group;
       dataDir = "${config.services.mediaStore}/suboxide";

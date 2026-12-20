@@ -12,5 +12,6 @@
     })
     ./default-https.patch
     ./portal-sso.patch
+    ./lastfm-account-linking.patch
   ];
 })

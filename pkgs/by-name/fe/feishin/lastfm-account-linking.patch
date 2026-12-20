@@ -1,0 +1,516 @@
+--- a/src/i18n/locales/en.json
++++ b/src/i18n/locales/en.json
+@@ -481,6 +481,20 @@
+             "disabled": "Private mode disabled, playback status is now visible to enabled external integrations",
+             "title": "Private Mode"
+         }
++    },
++    "lastfm": {
++        "authorize": "Authorize on Last.fm",
++        "complete": "Complete connection",
++        "connect": "Connect Last.fm",
++        "connected": "Connected to Last.fm.",
++        "connection": "Last.fm connection",
++        "disconnect": "Disconnect Last.fm",
++        "error": "Could not update the Last.fm connection. Please try again.",
++        "notConnected": "Not connected to Last.fm.",
++        "pending": "Authorize access on Last.fm, then return here to complete the connection.",
++        "refresh": "Refresh Last.fm status",
++        "statusError": "Could not load the Last.fm connection status.",
++        "unavailable": "Last.fm is not configured on this music server."
+     },
+     "page": {
+         "albumArtistDetail": {
+--- a/src/renderer/api/controller.ts
++++ b/src/renderer/api/controller.ts
+@@ -226,6 +226,14 @@
+     authenticate(url, body, type) {
+         return apiController('authenticate', type)(url, body);
+     },
++    completeLastFmLink(args) {
++        const server = getServerById(args.apiClientProps.serverId);
++        if (!server) throw new Error(`${i18n.t('error.apiRouteError')}: completeLastFmLink`);
++        return apiController(
++            'completeLastFmLink',
++            server.type,
++        )(addContext({ ...args, apiClientProps: { ...args.apiClientProps, server } }));
++    },
+     createFavorite(args) {
+         const server = getServerById(args.apiClientProps.serverId);
+
+@@ -623,6 +631,14 @@
+             server.type,
+         )?.(addContext({ ...args, apiClientProps: { ...args.apiClientProps, server } }));
+     },
++    getLastFmStatus(args) {
++        const server = getServerById(args.apiClientProps.serverId);
++        if (!server) throw new Error(`${i18n.t('error.apiRouteError')}: getLastFmStatus`);
++        return apiController(
++            'getLastFmStatus',
++            server.type,
++        )(addContext({ ...args, apiClientProps: { ...args.apiClientProps, server } }));
++    },
+     getLyrics(args) {
+         const server = getServerById(args.apiClientProps.serverId);
+
+@@ -1049,6 +1065,14 @@
+             server.type,
+         )?.(addContext({ ...args, apiClientProps: { ...args.apiClientProps, server } }));
+     },
++    startLastFmLink(args) {
++        const server = getServerById(args.apiClientProps.serverId);
++        if (!server) throw new Error(`${i18n.t('error.apiRouteError')}: startLastFmLink`);
++        return apiController(
++            'startLastFmLink',
++            server.type,
++        )(addContext({ ...args, apiClientProps: { ...args.apiClientProps, server } }));
++    },
+     startLibraryScan(args) {
+         const server = getServerById(args.apiClientProps.serverId);
+
+@@ -1061,6 +1085,14 @@
+             server.type,
+         )?.(addContext({ ...args, apiClientProps: { ...args.apiClientProps, server } }));
+     },
++    unlinkLastFm(args) {
++        const server = getServerById(args.apiClientProps.serverId);
++        if (!server) throw new Error(`${i18n.t('error.apiRouteError')}: unlinkLastFm`);
++        return apiController(
++            'unlinkLastFm',
++            server.type,
++        )(addContext({ ...args, apiClientProps: { ...args.apiClientProps, server } }));
++    },
+     updateInternetRadioStation(args) {
+         const server = getServerById(args.apiClientProps.serverId);
+
+--- a/src/renderer/api/query-keys.ts
++++ b/src/renderer/api/query-keys.ts
+@@ -280,6 +280,9 @@
+         },
+         root: (serverId: string) => [serverId, 'genres'] as const,
+     },
++    lastFm: {
++        status: (serverId: string) => [serverId, 'lastFm', 'status'],
++    },
+     musicFolders: {
+         list: (serverId: string) => [serverId, 'musicFolders', 'list'] as const,
+     },
+--- a/src/renderer/api/subsonic/subsonic-api.ts
++++ b/src/renderer/api/subsonic/subsonic-api.ts
+@@ -27,6 +27,12 @@
+             200: ssType._response.authenticate,
+         },
+     },
++    completeLastFmLink: {
++        method: 'GET',
++        path: 'completeLastFmLink.view',
++        query: z.object({ token: z.string().min(1) }),
++        responses: { 200: z.object({ status: z.literal('ok') }) },
++    },
+     createFavorite: {
+         method: 'GET',
+         path: 'star.view',
+@@ -136,6 +142,16 @@
+         path: 'getInternetRadioStations.view',
+         responses: {
+             200: ssType._response.getInternetRadioStations,
++        },
++    },
++    getLastFmStatus: {
++        method: 'GET',
++        path: 'getLastFmStatus.view',
++        responses: {
++            200: z.object({
++                lastFmStatus: z.object({ configured: z.boolean(), linked: z.boolean() }),
++                status: z.literal('ok'),
++            }),
+         },
+     },
+     getMusicDirectory: {
+@@ -358,6 +374,19 @@
+             200: ssType._response.setRating,
+         },
+     },
++    startLastFmLink: {
++        method: 'GET',
++        path: 'startLastFmLink.view',
++        responses: {
++            200: z.object({
++                lastFmLink: z.object({
++                    authorizationUrl: z.string().url().startsWith('https://'),
++                    token: z.string().min(1),
++                }),
++                status: z.literal('ok'),
++            }),
++        },
++    },
+     startScan: {
+         method: 'GET',
+         path: 'startScan.view',
+@@ -373,6 +402,11 @@
+         responses: {
+             200: ssType._response.tokenInfo,
+         },
++    },
++    unlinkLastFm: {
++        method: 'GET',
++        path: 'unlinkLastFm.view',
++        responses: { 200: z.object({ status: z.literal('ok') }) },
+     },
+     updateInternetRadioStation: {
+         method: 'GET',
+--- a/src/renderer/api/subsonic/subsonic-controller.ts
++++ b/src/renderer/api/subsonic/subsonic-controller.ts
+@@ -393,6 +393,11 @@
+             username: body.username,
+         };
+     },
++    completeLastFmLink: async ({ apiClientProps, query }) => {
++        const res = await ssApiClient(apiClientProps).completeLastFmLink({ query });
++        if (res.status !== 200) throw new Error('Failed to connect Last.fm');
++        contract.completeLastFmLink.responses[200].parse(res.body);
++    },
+     createFavorite: async (args) => {
+         const { apiClientProps, query } = args;
+
+@@ -1212,6 +1217,11 @@
+
+         return stations.map((station) => ssNormalize.internetRadioStation(station));
+     },
++    getLastFmStatus: async ({ apiClientProps }) => {
++        const res = await ssApiClient(apiClientProps).getLastFmStatus();
++        if (res.status !== 200) throw new Error('Failed to get Last.fm status');
++        return contract.getLastFmStatus.responses[200].parse(res.body).lastFmStatus;
++    },
+     getMusicFolderList: async (args) => {
+         const { apiClientProps } = args;
+
+@@ -1230,7 +1240,6 @@
+             totalRecordCount: res.body.musicFolders.musicFolder.length,
+         };
+     },
+-
+     getPlaylistDetail: async (args) => {
+         const { apiClientProps, query } = args;
+
+@@ -1297,6 +1306,7 @@
+             startIndex: query.startIndex,
+         });
+     },
++
+     getPlaylistListCount: async ({ apiClientProps, query }) => {
+         const res = await ssApiClient(apiClientProps).getPlaylists({});
+
+@@ -1477,6 +1487,11 @@
+             for (const extension of res.body.openSubsonicExtensions) {
+                 subsonicFeatures[extension.name] = extension.versions;
+             }
++        }
++
++        if (subsonicFeatures[SubsonicExtensions.LASTFM_ACCOUNT_LINKING]) {
++            features[ServerFeature.LASTFM_ACCOUNT_LINKING] =
++                subsonicFeatures[SubsonicExtensions.LASTFM_ACCOUNT_LINKING];
+         }
+
+         if (subsonicFeatures[SubsonicExtensions.TRANSCODING]) {
+@@ -2462,6 +2477,11 @@
+
+         return null;
+     },
++    startLastFmLink: async ({ apiClientProps }) => {
++        const res = await ssApiClient(apiClientProps).startLastFmLink();
++        if (res.status !== 200) throw new Error('Failed to start Last.fm connection');
++        return contract.startLastFmLink.responses[200].parse(res.body).lastFmLink;
++    },
+     startLibraryScan: async (args) => {
+         const { apiClientProps } = args;
+
+@@ -2472,6 +2492,11 @@
+         }
+
+         return null;
++    },
++    unlinkLastFm: async ({ apiClientProps }) => {
++        const res = await ssApiClient(apiClientProps).unlinkLastFm();
++        if (res.status !== 200) throw new Error('Failed to disconnect Last.fm');
++        contract.unlinkLastFm.responses[200].parse(res.body);
+     },
+     updateInternetRadioStation: async (args) => {
+         const { apiClientProps, body, query } = args;
+--- a/src/renderer/features/settings/api/lastfm-api.ts
++++ b/src/renderer/features/settings/api/lastfm-api.ts
+@@ -0,0 +1,13 @@
++import { queryOptions } from '@tanstack/react-query';
++
++import { api } from '/@/renderer/api';
++import { queryKeys } from '/@/renderer/api/query-keys';
++
++export const lastFmQueries = {
++    status: (serverId: string) =>
++        queryOptions({
++            queryFn: ({ signal }) =>
++                api.controller.getLastFmStatus({ apiClientProps: { serverId, signal } }),
++            queryKey: queryKeys.lastFm.status(serverId),
++        }),
++};
+--- a/src/renderer/features/settings/components/general/lastfm-settings.tsx
++++ b/src/renderer/features/settings/components/general/lastfm-settings.tsx
+@@ -0,0 +1,137 @@
++import { useMutation, useQuery } from '@tanstack/react-query';
++import { useState } from 'react';
++import { useTranslation } from 'react-i18next';
++
++import { api } from '/@/renderer/api';
++import { lastFmQueries } from '/@/renderer/features/settings/api/lastfm-api';
++import { SettingsSection } from '/@/renderer/features/settings/components/settings-section';
++import { useCurrentServer } from '/@/renderer/store';
++import { hasFeatureWithVersion } from '/@/shared/api/utils';
++import { Button } from '/@/shared/components/button/button';
++import { Group } from '/@/shared/components/group/group';
++import { Stack } from '/@/shared/components/stack/stack';
++import { Text } from '/@/shared/components/text/text';
++import { LastFmLink } from '/@/shared/types/domain-types';
++import { ServerFeature } from '/@/shared/types/features-types';
++
++export const LastFmSettings = () => {
++    const server = useCurrentServer();
++    if (!server || !hasFeatureWithVersion(server, ServerFeature.LASTFM_ACCOUNT_LINKING, 1)) {
++        return null;
++    }
++    return <LastFmAccountSettings key={server.id} serverId={server.id} />;
++};
++
++const LastFmAccountSettings = ({ serverId }: { serverId: string }) => {
++    const { t } = useTranslation();
++    const [link, setLink] = useState<LastFmLink>();
++    const [error, setError] = useState(false);
++    const status = useQuery({ ...lastFmQueries.status(serverId), retry: false });
++    const apiClientProps = { serverId };
++    const mutation = useMutation({
++        mutationFn: async (action: 'complete' | 'start' | 'unlink') => {
++            setError(false);
++            if (action === 'start') {
++                setLink(await api.controller.startLastFmLink({ apiClientProps }));
++            } else if (action === 'complete' && link) {
++                await api.controller.completeLastFmLink({
++                    apiClientProps,
++                    query: { token: link.token },
++                });
++            } else if (action === 'unlink') {
++                await api.controller.unlinkLastFm({ apiClientProps });
++            }
++        },
++        onError: () => setError(true),
++        onSuccess: async (_, action) => {
++            if (action !== 'start') {
++                setLink(undefined);
++                await status.refetch();
++            }
++        },
++        retry: false,
++    });
++    const disabled = mutation.isPending || status.isFetching || !status.data;
++    const statusText = status.isError
++        ? t('lastfm.statusError')
++        : status.data?.linked
++          ? t('lastfm.connected')
++          : status.data?.configured
++            ? t('lastfm.notConnected')
++            : status.isPending
++              ? t('common.loading')
++              : t('lastfm.unavailable');
++
++    return (
++        <SettingsSection
++            extra={
++                <Stack gap="sm">
++                    {error && <Text role="alert">{t('lastfm.error')}</Text>}
++                    {link && (
++                        <>
++                            <Text>{t('lastfm.pending')}</Text>
++                            <Group>
++                                <Button
++                                    component="a"
++                                    href={link.authorizationUrl}
++                                    rel="noopener noreferrer"
++                                    target="_blank"
++                                >
++                                    {t('lastfm.authorize')}
++                                </Button>
++                                <Button
++                                    disabled={disabled}
++                                    onClick={() => mutation.mutate('complete')}
++                                >
++                                    {t('lastfm.complete')}
++                                </Button>
++                                <Button
++                                    disabled={mutation.isPending}
++                                    onClick={() => {
++                                        setLink(undefined);
++                                        setError(false);
++                                    }}
++                                >
++                                    {t('common.cancel')}
++                                </Button>
++                            </Group>
++                        </>
++                    )}
++                </Stack>
++            }
++            options={[
++                {
++                    control: (
++                        <Group>
++                            {status.data?.linked ? (
++                                <Button
++                                    disabled={disabled}
++                                    onClick={() => mutation.mutate('unlink')}
++                                >
++                                    {t('lastfm.disconnect')}
++                                </Button>
++                            ) : (
++                                <Button
++                                    disabled={disabled || !status.data?.configured || Boolean(link)}
++                                    onClick={() => mutation.mutate('start')}
++                                >
++                                    {t('lastfm.connect')}
++                                </Button>
++                            )}
++                            <Button
++                                disabled={mutation.isPending || status.isFetching}
++                                onClick={() => status.refetch()}
++                            >
++                                {t('lastfm.refresh')}
++                            </Button>
++                        </Group>
++                    ),
++                    description: (
++                        <Text role={status.isError ? 'alert' : 'status'}>{statusText}</Text>
++                    ),
++                    title: t('lastfm.connection'),
++                },
++            ]}
++        />
++    );
++};
+--- a/src/renderer/features/settings/components/general/scrobble-settings.tsx
++++ b/src/renderer/features/settings/components/general/scrobble-settings.tsx
+@@ -1,6 +1,7 @@
+ import { memo } from 'react';
+ import { useTranslation } from 'react-i18next';
+
++import { LastFmSettings } from '/@/renderer/features/settings/components/general/lastfm-settings';
+ import {
+     SettingOption,
+     SettingsSection,
+@@ -179,5 +180,10 @@
+         },
+     ];
+
+-    return <SettingsSection options={scrobbleOptions} title={t('page.setting.scrobble')} />;
++    return (
++        <>
++            <SettingsSection options={scrobbleOptions} title={t('page.setting.scrobble')} />
++            <LastFmSettings />
++        </>
++    );
+ });
+--- a/src/shared/api/subsonic/subsonic-types.ts
++++ b/src/shared/api/subsonic/subsonic-types.ts
+@@ -508,6 +508,7 @@
+ export enum SubsonicExtensions {
+     FORM_POST = 'formPost',
+     INDEX_BASED_QUEUE = 'indexBasedQueue',
++    LASTFM_ACCOUNT_LINKING = 'lastFmAccountLinking',
+     PLAYBACK_REPORT = 'playbackReport',
+     SONG_LYRICS = 'songLyrics',
+     TOP_SONGS_BY_ARTIST_ID = 'topSongsByArtistId',
+--- a/src/shared/types/domain-types.ts
++++ b/src/shared/types/domain-types.ts
+@@ -1592,9 +1592,11 @@
+     count?: number;
+ };
+
++export type CompleteLastFmLinkArgs = BaseEndpointArgs & { query: { token: string } };
+ export type ControllerEndpoint = {
+     addToPlaylist: (args: AddToPlaylistArgs) => Promise<AddToPlaylistResponse>;
+     authenticate: (url: string, body: Record<string, any>) => Promise<any>;
++    completeLastFmLink: (args: CompleteLastFmLinkArgs) => Promise<void>;
+     createFavorite: (args: FavoriteArgs) => Promise<FavoriteResponse>;
+     createInternetRadioStation: (
+         args: CreateInternetRadioStationArgs,
+@@ -1631,6 +1633,7 @@
+     getInternetRadioStations: (
+         args: GetInternetRadioStationsArgs,
+     ) => Promise<GetInternetRadioStationsResponse>;
++    getLastFmStatus: (args: BaseEndpointArgs) => Promise<LastFmStatus>;
+     getLyrics?: (args: LyricsArgs) => Promise<LyricsResponse>;
+     getMusicFolderList: (args: MusicFolderListArgs) => Promise<MusicFolderListResponse>;
+     getPlaylistDetail: (args: PlaylistDetailArgs) => Promise<PlaylistDetailResponse>;
+@@ -1664,7 +1667,9 @@
+     setPlaylistSongs: (args: SetPlaylistSongsArgs) => Promise<SetPlaylistSongsResponse>;
+     setRating?: (args: SetRatingArgs) => Promise<RatingResponse>;
+     shareItem?: (args: ShareItemArgs) => Promise<ShareItemResponse>;
++    startLastFmLink: (args: BaseEndpointArgs) => Promise<LastFmLink>;
+     startLibraryScan: (args: StartLibraryScanArgs) => Promise<StartLibraryScanResponse>;
++    unlinkLastFm: (args: BaseEndpointArgs) => Promise<void>;
+     updateInternetRadioStation: (
+         args: UpdateInternetRadioStationArgs,
+     ) => Promise<UpdateInternetRadioStationResponse>;
+@@ -1675,7 +1680,6 @@
+     ) => Promise<UploadInternetRadioStationImageResponse>;
+     uploadPlaylistImage?: (args: UploadPlaylistImageArgs) => Promise<UploadPlaylistImageResponse>;
+ };
+-
+ export type DownloadArgs = BaseEndpointArgs & {
+     query: DownloadQuery;
+ };
+@@ -1729,6 +1733,7 @@
+         args: ReplaceApiClientProps<AddToPlaylistArgs>,
+     ) => Promise<AddToPlaylistResponse>;
+     authenticate: (url: string, body: Record<string, any>) => Promise<any>;
++    completeLastFmLink?: (args: ReplaceApiClientProps<CompleteLastFmLinkArgs>) => Promise<void>;
+     createFavorite: (args: ReplaceApiClientProps<FavoriteArgs>) => Promise<FavoriteResponse>;
+     createInternetRadioStation: (
+         args: ReplaceApiClientProps<CreateInternetRadioStationArgs>,
+@@ -1784,6 +1789,7 @@
+     getInternetRadioStations: (
+         args: ReplaceApiClientProps<GetInternetRadioStationsArgs>,
+     ) => Promise<GetInternetRadioStationsResponse>;
++    getLastFmStatus?: (args: ReplaceApiClientProps<BaseEndpointArgs>) => Promise<LastFmStatus>;
+     getLyrics?: (args: ReplaceApiClientProps<LyricsArgs>) => Promise<LyricsResponse>;
+     getMusicFolderList: (
+         args: ReplaceApiClientProps<MusicFolderListArgs>,
+@@ -1843,9 +1849,11 @@
+     ) => Promise<SetPlaylistSongsResponse>;
+     setRating?: (args: ReplaceApiClientProps<SetRatingArgs>) => Promise<RatingResponse>;
+     shareItem?: (args: ReplaceApiClientProps<ShareItemArgs>) => Promise<ShareItemResponse>;
++    startLastFmLink?: (args: ReplaceApiClientProps<BaseEndpointArgs>) => Promise<LastFmLink>;
+     startLibraryScan: (
+         args: ReplaceApiClientProps<StartLibraryScanArgs>,
+     ) => Promise<StartLibraryScanResponse>;
++    unlinkLastFm?: (args: ReplaceApiClientProps<BaseEndpointArgs>) => Promise<void>;
+     updateInternetRadioStation: (
+         args: ReplaceApiClientProps<UpdateInternetRadioStationArgs>,
+     ) => Promise<UpdateInternetRadioStationResponse>;
+@@ -1910,6 +1918,10 @@
+         position?: number;
+     };
+ };
++
++export type LastFmLink = { authorizationUrl: string; token: string };
++
++export type LastFmStatus = { configured: boolean; linked: boolean };
+
+ export type LyricGetQuery = {
+     remoteSongId: string;
+--- a/src/shared/types/features-types.ts
++++ b/src/shared/types/features-types.ts
+@@ -6,6 +6,7 @@
+     BFR = 'bfr',
+     INTERNET_RADIO_IMAGE_UPLOAD = 'internetRadioImageUpload',
+     JUKEBOX = 'jukebox',
++    LASTFM_ACCOUNT_LINKING = 'lastFmAccountLinking',
+     LYRICS_MULTIPLE_STRUCTURED = 'lyricsMultipleStructured',
+     LYRICS_SINGLE_STRUCTURED = 'lyricsSingleStructured',
+     MUSIC_FOLDER_MULTISELECT = 'musicFolderMultiselect',

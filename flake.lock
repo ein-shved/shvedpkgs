@@ -417,11 +417,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797788747,
-        "narHash": "sha256-iBhMwVmdmqqBRW/PaWPUeAgXHDbfvW3H7tfC7Mfbddo=",
+        "lastModified": 1797793898,
+        "narHash": "sha256-cFAHsHk7rTDnp+7pPKzBw/gtgut18nk849E5ZfVGx3U=",
         "owner": "ein-shved",
         "repo": "suboxide",
-        "rev": "20572bbb50a996f4eff419b48ef334b3b76a6833",
+        "rev": "94a6d3fce6249dc34f068464e98a75eee40b0b3c",
         "type": "github"
       },
       "original": {

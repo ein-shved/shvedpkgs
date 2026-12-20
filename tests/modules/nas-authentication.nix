@@ -58,6 +58,7 @@ testers.runNixOSTest {
       };
       networking.extraHosts = "127.0.0.1 home.shved.org music.shved.org";
       services.mediaStore = "/media";
+      services.suboxide.environmentFile = lib.mkForce null;
       users.groups.navidrome = { };
       users.users.navidrome = {
         isSystemUser = true;
@@ -130,7 +131,7 @@ testers.runNixOSTest {
       ];
     };
 
-  testScript = ''
+  testScript = { nodes }: ''
     import json
     import re
     import shlex
@@ -230,7 +231,7 @@ testers.runNixOSTest {
     users = json.loads(machine.succeed(
         "yq -o=json . /var/lib/authelia-nas/users.yaml"
     ))["users"]
-    assert set(users) == {"resident", "excluded", "portal-only", "music-only"}
+    assert set(users) == set(${builtins.toJSON (builtins.attrNames nodes.machine.services.authelia.instances.nas.users)})
     user = users["resident"]
     assert user["displayname"] == "NAS Resident"
     assert user["email"] == "resident@example.test"
