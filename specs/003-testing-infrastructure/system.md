@@ -111,3 +111,108 @@ checks, with supplied names taking precedence.
 
 References: [REQ-002](requirements.md#req-002-exercise-project-capabilities-in-nixos-tests),
 [REQ-003](requirements.md#req-003-preserve-existing-package-and-test-use).
+
+# Debian environments
+
+## External interface
+
+`pkgs.debian-vm` prepares Debian with its native Nix daemon and provides
+an interactive launcher. All presets accept the same ordinary overrides:
+
+```nix
+debian-vm.override (old: {
+  name = "example-debian-vm";
+  hostname = "example";
+  user = (old.user or { }) // {
+    name = "user";
+    plain_text_passwd = "user";
+  };
+  packages = (old.packages or [ ]) ++ [ "git" ];
+  scripts = [ ''echo prepared > /etc/example'' ] ++ (old.scripts or [ ]);
+})
+```
+
+`user` extends native cloud-init account settings, with neutral defaults
+and ordinary sudo and Nix access. `packages` adds Debian package names
+to the preset. `scripts` contains ordered root preparation shell text.
+
+Override callbacks explicitly merge user fields and extend existing lists.
+HM preparation precedes `old.scripts`, keeping the activation last.
+
+`name` identifies the persistent disk and GC root; `hostname` selects
+the guest hostname. Each result exposes its prepared `.image` and the
+resolved offline `.packageRepository` independently of image construction.
+
+[REQ-004](requirements.md#req-004-customize-shared-debian-environments).
+
+## Common image preparation
+
+The factory uses one pinned official Debian 13 cloud image and hashed
+Debian package indexes. Its native APT resolver uses the exact base dpkg
+status and the same architecture and installation policy as the guest.
+
+Standard 7-Zip extracts the pinned root partition and its status through
+sparse intermediate files. APT emits a SHA256 archive plan; importing
+this derivation lets Nix fetch only the selected archive closure.
+
+The build VM installs those archives offline and configures the user
+before running preparation scripts in order. Script store references
+declare the Nix closure copied into the guest before script execution.
+
+A build-only read-only 9p share supplies that closure. The guest copies
+selected store paths and loads their native Nix registration; final
+images retain their own store and remove the build transport and seed.
+
+Image publication follows successful preparation, an unprivileged native
+daemon check and clean shutdown. The launcher creates a persistent
+overlay over that immutable image and starts ordinary QEMU.
+
+[REQ-004](requirements.md#req-004-customize-shared-debian-environments).
+
+## Presets
+
+`debian-gnome-vm` adds standard Debian GNOME, Git and GDM to the common
+factory. Caller packages and scripts extend these preset selections.
+Launching it opens the prepared graphical guest without first-boot setup.
+
+HM presets append real activation of the selected native generation as
+their final preparation stage, after caller scripts. Its closure follows
+the same script-reference transport as other Nix dependencies.
+
+Activation runs as the source profile's user with temporary build-only sudo
+authorization. Successful images restore ordinary Debian sudo policy;
+the non-HM presets perform no HM activation.
+
+[REQ-004](requirements.md#req-004-customize-shared-debian-environments).
+
+## Host Debian variants
+
+A standalone source module publishes `debian-vm`, `debian-gnome-vm`,
+`debian-hm-vm` and `debian-gnome-hm-vm` through its package overlay.
+Existing assembly exports them under `packages.<system>.hm.<key>`.
+
+The module supplies the source account name, home directory and hostname.
+HM variants select `config.hm.home.activationPackage` for the activation
+stage above. Package definitions remain lazy within the host package set.
+
+Instance names combine hostname and variant. Repeated launches reuse that
+disk and GC root; the factory name override separates additional
+instances with the same hostname.
+
+[REQ-004](requirements.md#req-004-customize-shared-debian-environments).
+
+## Consumer adapters
+
+Test adapters use the common user, package and ordered-script interface.
+They supply host-store mounts, driver transport and runtime preparation
+units; test account and authentication controls remain adapter settings.
+
+Adapter scripts install runtime unit definitions and activation inputs
+before HM activation. Runtime transport starts on guest boot; common
+finalization preserves the consumer's selected boot target.
+
+Deployment checks select the base-HM variant and a separate fresh-base
+case for first deployment. Graphical checks select GNOME-HM with console
+startup. Public packages retain their ordinary interactive startup.
+
+[REQ-004](requirements.md#req-004-customize-shared-debian-environments).

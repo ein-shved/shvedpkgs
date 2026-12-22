@@ -51,3 +51,22 @@ launches and after system restart and normal user sign-in.
   host
 - THEN the browser does not save the website password in any password storage
   other than pass
+
+## REQ-003: Provide a graphical user environment through standalone HM
+
+A graphical standalone HM host must provide the supported portable part
+of the repository's desktop and graphical applications on its existing
+Linux system.
+
+### Scenario: Use the configured desktop
+
+- GIVEN the distribution provides the required graphics and session access
+- WHEN the primary user starts the configured graphical session
+- THEN its desktop configuration, terminal and application workflow work
+- AND the managed graphical applications use the supported graphics stack
+
+### Scenario: Distribution dependencies are explicit
+
+- WHEN a desktop capability depends on an OS-level service or permission
+- THEN that prerequisite is identified for the HM host
+- AND missing prerequisites are reported as limits of the HM environment

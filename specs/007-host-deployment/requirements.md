@@ -38,6 +38,8 @@ is selected by name without repeating connection and update settings.
 
 ## REQ-002: Compatibility with nixos-rebuild arguments
 
+This requirement applies to NixOS targets.
+
 The `nixos` utility must support all `nixos-rebuild` arguments, preserving
 their meaning, and allow them to be used together with its own arguments.
 Exceptions for `switch` and `test` on hosts that require a reboot are defined
@@ -62,6 +64,8 @@ is an additional exception.
   subject to the exceptions above
 
 ## REQ-003: Updating hosts that require a reboot
+
+This requirement applies to NixOS targets.
 
 The `nixos` utility must support hosts that, because of memory constraints,
 can apply a new configuration only after a reboot.
@@ -94,3 +98,80 @@ can apply a new configuration only after a reboot.
 - WHEN the user selects an operation other than `switch` or `test`
 - THEN the operation retains its `nixos-rebuild` meaning
 - AND an explicit `boot` only prepares the configuration for the next boot without rebooting
+
+## REQ-004: Deploy standalone Home Manager environments with nixos
+
+The nixos utility must build and apply a selected standalone HM environment
+locally for its existing primary account, preserving the
+established NixOS deployment interface and behavior.
+
+### Scenario: Apply the selected HM configuration
+
+- GIVEN Nix and the target account already exist
+- WHEN the user selects an HM configuration and its source through nixos
+- THEN the selected configuration can be built and applied
+- AND activation runs as the configured user
+
+### Scenario: Installed HM target is the local default
+
+- GIVEN the HM environment installs its configured nixos command
+- WHEN that user invokes nixos switch without selecting another target
+- THEN the configured local HM environment is selected
+- AND an explicit source overrides configured source defaults
+
+### Scenario: Native Home Manager arguments
+
+- GIVEN a local HM target and a valid Home Manager command and arguments
+- WHEN the user passes that command and its arguments through nixos
+- THEN they retain their native Home Manager meaning
+- AND backup options and other upstream options are accepted unchanged
+- AND an explicit flake source retains native configuration selection,
+  including when no configuration fragment is supplied
+
+### Scenario: Remote HM deployment is not implemented
+
+- GIVEN a remote HM target is configured
+- WHEN the user selects that target through nixos to build or apply its home
+- THEN the invocation fails with an explicit not-implemented error
+- AND no build, remote connection, host preparation or activation is attempted
+
+### Scenario: Build does not apply the environment
+
+- WHEN the user builds a local HM configuration through nixos
+- THEN its activation package is built without activation or host setup
+
+### Scenario: NixOS updates retain their established behavior
+
+- WHEN the selected target is NixOS
+- THEN its local and remote updates retain their established semantics
+- AND upstream argument forwarding remains governed by REQ-002
+
+### Scenario: First application prepares the host
+
+- GIVEN the selected HM environment enables bootstrap
+- AND required graphics integration is absent
+- WHEN the user applies the graphical HM environment through nixos
+- THEN the host receives the required preparation
+- AND requests administrative access when needed
+- AND successful preparation is retained across reboots
+- AND successful preparation allows user-environment activation
+
+### Scenario: Existing preparation is reused
+
+- GIVEN the selected HM environment enables bootstrap
+- AND graphics integration already matches the selected configuration
+- WHEN the environment is applied again, including after reboot
+- THEN privileged preparation is not repeated
+
+### Scenario: Required preparation fails
+
+- GIVEN the selected HM environment enables bootstrap
+- AND required graphics preparation cannot complete
+- WHEN the user applies the graphical HM environment through nixos
+- THEN the invocation fails and subsequent activation steps do not run
+- AND a later invocation can retry the preparation
+
+### Scenario: Informational commands leave the host untouched
+
+- WHEN the user requests help or completion
+- THEN the utility does not perform graphics preparation or activation

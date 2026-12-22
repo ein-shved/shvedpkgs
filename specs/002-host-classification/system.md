@@ -1,15 +1,29 @@
 # System Specification
 
+## External Interface
+
+NixOS and standalone HM share the role flags and package buckets below.
+For example:
+
+```nix
+hardware.isGraphic = true;
+environment.graphicPackages = [ pkgs.kitty ];
+```
+
+The shared role module merges selected buckets into
+`environment.systemPackages`. Standalone HM uses the
+[option adapters](../001-project-architecture/system.md#shared-modules).
+
+[REQ-005](requirements.md#req-005-host-classes-provide-package-buckets).
+
 ## Host Classification Model
 
-Host classification identifies what kind of machine or profile is being
-configured. Classification values are evaluated NixOS configuration values
-used by configuration modules, package bucket merging, and selected package
-expressions.
+NixOS and HM evaluate the same classification values for configuration and
+package-set flags. Concrete hosts and profiles select their roles.
 
-Concrete host and reusable profile configurations set the positive role flags
-for their intended roles. Classification-sensitive behavior is disabled unless
-the corresponding flag is true.
+Each role defaults to disabled; its behavior applies only when enabled.
+
+[REQ-001](requirements.md#req-001-system-classifies-hosts-by-hardware-traits-and-purpose).
 
 ## Host Role Flags
 
@@ -31,11 +45,7 @@ Their meanings are:
 
 ## Host Package Buckets
 
-Host package buckets are evaluated configuration values under
-`environment.*Packages`. They collect role-specific packages before those
-packages are merged into `environment.systemPackages`.
-
-The current buckets are:
+The shared role module declares these buckets:
 
 ```nix
 environment.graphicPackages
@@ -44,9 +54,10 @@ environment.developmentPackages
 environment.nasPackages
 ```
 
-`modules/hardware/hosts/default.nix` adds each bucket to
-`environment.systemPackages` when the corresponding host classification flag is
-enabled.
+Selection and installation follow the
+[external interface](#external-interface).
+
+[REQ-005](requirements.md#req-005-host-classes-provide-package-buckets).
 
 ## Package-Set Host Flags
 

@@ -1,5 +1,163 @@
 # System Specification
 
+## External Interface
+
+### Select the HM desktop
+
+In an HM host's source NixOS configuration:
+
+```nix
+hardware.isGraphic = true;
+```
+
+[REQ-003](requirements.md#req-003-provide-a-graphical-user-environment-through-standalone-hm).
+
+### Environment boundary
+
+| Part | Managed by |
+| --- | --- |
+| Niri, Kitty, Waybar | HM |
+| Fonts, XDG and user-session configuration | HM |
+| Portable applications and shell configuration | HM |
+| User audio daemons, units and configuration | HM |
+| Kernel GPU driver and device permissions | Distribution |
+| Login and privileged session services | Distribution |
+| Required PAM and system keyring integration | Distribution |
+
+The delivered profile documents its distribution prerequisites.
+
+[REQ-003](requirements.md#req-003-provide-a-graphical-user-environment-through-standalone-hm).
+
+The existing NixOS mechanisms below retain their NixOS scope.
+
+## Graphical home
+
+The full source NixOS configuration evaluates shared desktop policy.
+Native HM adapters read its selected values and generated user artifacts.
+
+Composition follows the
+[shared-module interface](../001-project-architecture/system.md#shared-modules).
+
+Optional native HM bootstrap provides host preparation through
+[Host Deployment](../007-host-deployment/system.md#hm-switch).
+
+[REQ-003](requirements.md#req-003-provide-a-graphical-user-environment-through-standalone-hm).
+
+### Desktop and session configuration
+
+The native desktop adapter translates source font, Qt, Niri and XDG portal
+settings into native HM declarations and retains the selected session applet.
+Shared native `hm` modules retain portable desktop and application policy.
+
+Native `niri-flake.homeModules.niri` is composed directly into HM and
+provides configuration helpers, the session package and portal integration.
+
+Shared Niri policy obtains helpers inside its deferred `hm` module from
+`config.lib.niri`, independently of the checked outer HM result.
+
+The configured Niri session starts Waybar and the existing application
+workflow. The distribution supplies a working systemd user session, D-Bus,
+logind device access, NetworkManager and a polkit authority.
+
+HM supplies user fonts, themes, application associations and portal policy.
+Source display-manager, locale and privileged-service effects retain their
+NixOS scope. The distribution owns its display manager and login policy.
+
+Optional HM bootstrap registers the selected native Niri session in the
+system login menu. Its per-user project entry preserves distribution and
+other users' session entries; GDM and PAM remain distribution-managed.
+
+The shell adapter maps selected source aliases, completion, VTE and prompt
+settings to native HM modules. HM generates their shell integration once;
+portable custom hooks use native `hm` or `hmModules` declarations.
+
+[REQ-003](requirements.md#req-003-provide-a-graphical-user-environment-through-standalone-hm).
+
+### Session locking
+
+`pkgs.swaylock-monitor-wrapper` takes a selected `swaylock` package and an
+`images` map through `.override`. Map keys are monitor selectors, with
+`default` selecting the fallback image; values are prepared image paths.
+
+A reusable module extends native `programs.swaylock` with `blur`, an
+ImageMagick geometry string defaulting to `0x20`. It preserves native
+enablement and wraps only enabled, non-null selected packages.
+
+The shared HM bridge supplies source `hardware.wallpaperMonitors` to this
+module. It applies `pkgs.mkblur` at build time; desktop policy selects
+enablement and native settings. The wrapper performs no runtime blur.
+
+The Rust wrapper takes a bounded read-only `wlr-output-management` v2
+snapshot. Connector names, descriptions and space-joined make/model/serial
+strings select current head names; composite matching needs all three fields.
+
+Resolved image options precede the unchanged native argument tail. Exec uses
+the selected backend through PATH. Discovery failures warn and use the
+default image while delegating locking and authentication to that backend.
+
+Standalone HM retains the distribution PAM-aware backend described under
+[Credentials and distribution prerequisites](#credentials-and-distribution-prerequisites).
+
+[REQ-003](requirements.md#req-003-provide-a-graphical-user-environment-through-standalone-hm).
+
+### User audio
+
+The source evaluates the existing PipeWire and PulseAudio policy files.
+The native audio adapter selects their generated user configuration and
+complete user units, including vendor definitions and source overrides.
+
+PulseAudioFull remains the sound server with its shared extra configuration.
+PipeWire retains disabled audio, PulseAudio and ALSA compatibility modes;
+WirePlumber follows that compositor-only selection.
+
+Native unit links and target dependencies participate in HM activation.
+The distribution supplies kernel devices, access permissions and privileged
+audio integration, including realtime scheduling.
+
+[REQ-003](requirements.md#req-003-provide-a-graphical-user-environment-through-standalone-hm).
+
+### Generic Linux graphics
+
+The HM profile enables upstream `targets.genericLinux` and its GPU
+integration. Its `gpu.setupPackage` owns the persistent tmpfiles driver
+link; HM activation reports when that setup is absent or outdated.
+
+Kernel driver selection and device permissions remain distribution-owned.
+Proprietary Nvidia configurations supply the exact distribution driver
+version and matching hash through the upstream HM GPU options.
+
+[REQ-003](requirements.md#req-003-provide-a-graphical-user-environment-through-standalone-hm).
+
+### Credentials and distribution prerequisites
+
+The shared pass module supplies pass-otp and private setup. Its GnuPG agent
+selection and computed settings map to HM's user GPG agent; setup keeps
+the existing runtime ordering described in [GPG runtime](#gpg-runtime).
+
+[REQ-001](requirements.md#req-001-full-access-to-pass).
+
+The distribution provides GNOME Keyring and its normal-login PAM unlock.
+HM uses that same persistent Secret Service, with matching login and
+keyring passwords. Session locking uses the distribution's PAM-aware swaylock.
+
+[REQ-002](requirements.md#req-002-persistent-password-storage-for-applications).
+
+The profile selects source Chromium policy and native-messaging artifacts
+for distribution installation. The distribution installs those artifacts
+at their original paths; activation reports missing policy.
+
+[REQ-002](requirements.md#req-002-persistent-password-storage-for-applications).
+
+The profile's prerequisites document identifies required distribution
+services, permissions, login integration and browser-policy locations.
+Activation reports these external dependencies and detected missing files.
+
+Explicit Debian bootstrap can install its required distro swaylock and
+FUSE3 packages under the
+[bootstrap contract](../007-host-deployment/system.md#hm-switch).
+
+[REQ-003](requirements.md#req-003-provide-a-graphical-user-environment-through-standalone-hm).
+
 ## Pass integration
 
 Reference: [REQ-001](requirements.md#req-001-full-access-to-pass).

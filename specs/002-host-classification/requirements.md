@@ -76,6 +76,9 @@ Each host class must provide a host-specific package bucket that is merged into
 Package buckets must collect packages for a host class before those packages
 are merged into the evaluated system package set.
 
+Standalone HM installs selected class packages in the primary user's
+environment.
+
 ### Scenario: Class package bucket applies to class members
 
 - WHEN a host belongs to a host class
@@ -87,6 +90,12 @@ are merged into the evaluated system package set.
 - WHEN packages are associated with a host class
 - THEN they are collected in that class's package bucket before system package merging
 - AND the class bucket is the requirement-level grouping for those packages
+
+### Scenario: HM class packages apply to the existing user
+
+- GIVEN a standalone HM host belongs to a host class
+- WHEN its user environment is applied
+- THEN that class's package bucket is available to the primary user
 
 ## REQ-006: System introduces graphical host class
 

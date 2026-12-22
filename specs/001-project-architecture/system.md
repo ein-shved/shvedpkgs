@@ -1,5 +1,201 @@
 # System Concepts
 
+## External Interface
+
+The project is a Nix flake with these main output attributes:
+
+| Attribute | Value |
+| --- | --- |
+| `nixosConfigurations.<host>` | NixOS configuration objects |
+| `homeConfigurations."<user>@<hostname>"` | Native HM configurations |
+| `packages.<system>` | Host package sets and default package aliases |
+| `checks.<system>` | Project build checks |
+
+HM package sets use `packages.<system>.hm.<host>`, including `pkgsUnstable`.
+Here `<host>` is the key in `homes.hosts`; HM configuration names follow
+the [host and user identity](#hm-host-and-user).
+
+NixOS package paths and defaults follow the
+[existing package interface](#public-package-interface).
+
+[Hosts](requirements.md#req-007-manage-user-environments-on-an-existing-linux-system),
+[packages](requirements.md#req-004-obtain-host-available-packages-with-a-simple-command),
+[checks](../003-testing-infrastructure/requirements.md#req-003-preserve-existing-package-and-test-use).
+
+### Extension attributes
+
+- `extend args`: adjust NixOS assembly arguments.
+- `extendHomes args`: adjust HM assembly arguments.
+
+Both return the complete flake outputs, retaining custom fields and methods.
+[Argument composition](#assembly-arguments) applies within each family.
+
+[REQ-007](requirements.md#req-007-manage-user-environments-on-an-existing-linux-system).
+
+## Host assembly
+
+Separate NixOS and HM builders populate the flake outputs. HM derives
+its source configuration through `nixpkgs.lib.nixosSystem`, then builds
+a native home through `home-manager.lib.homeManagerConfiguration`.
+
+Nixpkgs `makeExtensibleWithCustomName "extendAttrs"` provides the common
+recursive object and its raw overlay interface.
+The existing `mkExtendableSystems` entry remains compatible.
+
+Both builders reuse the project's NixOS module and policy composition.
+Native HM modules and adapters form the separate target composition.
+Builders and option adaptation follow the boundaries below.
+
+[REQ-007](requirements.md#req-007-manage-user-environments-on-an-existing-linux-system),
+[REQ-006](requirements.md#req-006-reusable-modules-are-optional-and-disabled-by-default).
+
+### HM host and user
+
+An HM `hosts.<key>` record accepts `system`, `modules`, `configs`,
+`hmModules` and `specialArgs`. Its key selects the host's package namespace.
+
+Native homes are published as `homeConfigurations."<user>@<hostname>"`,
+using `home.username` and the source's `networking.hostName`.
+
+These names support Home Manager's standard current-account selection.
+Each home has one public configuration name, without host-key aliases.
+
+| Project option | HM meaning |
+| --- | --- |
+| `user.name` | `home.username` of the existing account |
+| `user.home` | `home.homeDirectory` |
+| `user.mail` | Personal email metadata |
+
+Account creation, passwords and system groups belong to the OS.
+The existing primary-account and home-alias sections below describe NixOS.
+
+[REQ-002](requirements.md#req-002-hosts-select-a-primary-user-for-user-facing-behavior),
+[REQ-007](requirements.md#req-007-manage-user-environments-on-an-existing-linux-system).
+
+### Shared modules
+
+HM's source is a full NixOS configuration with the upstream option graph
+and the project's existing modules and policy. Shared code keeps its
+NixOS option names, declarations, defaults and configuration effects.
+
+Native HM adapters read that source and select user-level effects:
+
+| Shared option | HM destination |
+| --- | --- |
+| `environment.systemPackages` | `home.packages` |
+
+The package mapping includes the source's complete selected package list,
+including NixOS baseline packages. Computing OS configuration does not
+activate its services, create accounts or deploy its system closure.
+
+Backend-specific integration stays at the adapter boundary.
+OS responsibilities follow the
+[environment boundary](../006-graphical-hosts/system.md#environment-boundary).
+
+[REQ-007](requirements.md#req-007-manage-user-environments-on-an-existing-linux-system).
+
+### Assembly arguments
+
+The project keeps NixOS arguments at the top level and HM arguments in
+`homes`. `extend` updates the former; `extendHomes` updates the latter.
+`extendAttrs` accepts a nixpkgs overlay over the complete project object.
+
+```nix
+project.extendHomes {
+  hosts.work.configs = [ {
+    user.name = "tester";
+    hm.home.stateVersion = "26.05";
+  } ];
+}
+```
+
+Both families accept `modules`, `configs`, `hosts` and `specialArgs`.
+NixOS also retains `prefix`, `validationModules`, `defaultHost` and
+flat `checks` extension arguments; initial checks remain system-keyed.
+
+HM source lists combine host additions, the canonical project lists,
+then `homes` additions. HM `specialArgs` combine host, project and home
+arguments in that precedence order, with home arguments taking priority.
+
+`homes.hmModules` and each HM host's `hmModules` contain native HM modules.
+Host native modules precede family native modules; family and host
+extensions append native lists alongside source module and config lists.
+
+`defaultSystem` supplies either family's omitted host platform.
+`lib.mkSystem` and `lib.mkHome` receive merged host arguments and build
+their respective configuration objects.
+
+Modules and configs append and special arguments merge, both for family
+arguments and repeated host records. Later scalar fields replace earlier
+values.
+
+Unrelated project fields survive either family extension; both configuration
+families remain in the result.
+
+HM package namespaces export each final native home's evaluated `pkgs`,
+retaining their `homes.hosts` keys independently of configuration names.
+
+NixOS default aliases and validation configurations retain their existing
+construction and separation from deployable hosts.
+
+Virtual source hosts remain internal to HM assembly. HM-exported project
+test runners retain the canonical NixOS interfaces and final project
+configurations as their context, independently of HM host additions.
+
+[REQ-007](requirements.md#req-007-manage-user-environments-on-an-existing-linux-system),
+[packages](requirements.md#req-004-obtain-host-available-packages-with-a-simple-command),
+[validation](../003-testing-infrastructure/requirements.md#req-001-validate-secret-dependent-hosts-without-private-material).
+
+### Standalone module boundary
+
+`mkHome` evaluates the full source with the selected platform and shared
+arguments. Its source defaults `home.enable` to true for home-dependent
+policy; this source flag does not select or remove the native output.
+
+The home bridge owns `hm` in both backends. For standalone assembly,
+`config.hm` projects the sole native target and the bridge adds no primary
+`home-manager.users` entry. Ordinary NixOS alias behavior remains.
+
+Native declarations belong under `hm`, including `hm.home.stateVersion`,
+or in `hmModules`. Raw deferred `hm` definitions feed the target;
+their evaluated `config.hm` projection never feeds its own input.
+
+Native modules receive the evaluated source as `osConfig`. They use
+their own HM `config` for target dependencies; raw declaration metadata
+stays inside the builder's forwarding boundary.
+
+The bridge preserves raw declaration sources, priorities and list order,
+including package definitions. It maps identity and packages into HM
+using the exact source package set, with the same role overlays.
+
+Native `home.stateVersion` defaults to the source's `system.stateVersion`.
+
+HM and adapter assertions validate the target. Source assertions, warnings
+and `system.build.toplevel` are not forced or copied wholesale; consumed
+source options retain ordinary evaluation and type errors.
+
+Each `homeConfigurations` value is the native HM object. Its `config.home`
+exposes the mapped username and home directory; package configuration
+and role selection belong to the shared project options.
+
+[REQ-002](requirements.md#req-002-hosts-select-a-primary-user-for-user-facing-behavior),
+[REQ-006](requirements.md#req-006-reusable-modules-are-optional-and-disabled-by-default),
+[REQ-007](requirements.md#req-007-manage-user-environments-on-an-existing-linux-system).
+
+## Graphical home
+
+HM desktop policy and OS integration belong to
+[Graphical home](../006-graphical-hosts/system.md#graphical-home).
+
+[REQ-003](../006-graphical-hosts/requirements.md#req-003-provide-a-graphical-user-environment-through-standalone-hm).
+
+## Host deployment
+
+CLI target selection and HM activation belong to
+[Host Deployment](../007-host-deployment/system.md#external-interface).
+
+[REQ-004](../007-host-deployment/requirements.md#req-004-deploy-standalone-home-manager-environments-with-nixos).
+
 ## Primary User
 
 `modules/home/user.nix` owns the optional primary account for each host.
@@ -56,10 +252,12 @@ use both conditions, so an undefined login cannot fail before that assertion.
 | Active: enabled with a login | `home-manager.users.<login>`, `home-manager.useGlobalPkgs = true`, and `home.stateVersion` defaulting to `system.stateVersion`. HM obtains username and home from the NixOS account. |
 | Inactive | No primary HM entry, activation or global-package selection. Independently configured HM users remain available through the upstream interface. |
 
-`home.refresh-profile.enable` defaults to `false`. When enabled in an active
-environment, its activation runs before `installPackages` and initializes the
-modern Nix profile only when `manifest.json` is absent. With the environment
-inactive, this declaration and its profile dependencies remain unapplied.
+Package installation follows upstream Home Manager configuration.
+The integration keeps `home-manager.useUserPackages` at its default, `false`.
+
+The shared `hosts/tests/vm/configuration.nix` enables
+`home-manager.useUserPackages`. NixOS builds its HM packages through
+`users.users.<login>.packages`.
 
 ### Alias contract
 
@@ -103,7 +301,7 @@ services when home integration is off. System policy specifically providing a
 primary-home workflow may follow `home.enable`.
 
 Named hosts and boot/test profiles select `home.enable` individually.
-`hosts/default.nix` keeps shared primary-user defaults separate.
+`hosts/nixos.nix` keeps shared primary-user defaults separate.
 The synthetic `generic` host selects home integration alongside its roles.
 
 ## Project Layers
@@ -133,25 +331,24 @@ unrelated consumers.
 
 ### modules
 
-Reusable NixOS interfaces own options and their behavior. Files SHOULD own or
-introduce options rather than apply broad repository policy. Imports and option
-declarations remain independent of evaluated configuration.
+Reusable NixOS and HM interfaces own options and their behavior.
+Files own or introduce options rather than apply broad repository policy;
+imports and option declarations remain independent of evaluated config.
 
-Each optional functionality has an enablement condition that defaults off and
-allows explicit disabling. It may be a flag or an explicitly supplied value,
-such as the primary login; collection modules and fragments share their owning
-functionality's condition.
+Each optional capability defaults off and permits explicit disabling.
+Selection may be a flag or an explicitly supplied value, such as a login;
+collection modules and fragments share their capability's condition.
 
-Disabled functionality contributes no effects and does not evaluate its
-feature-only dependencies. Enabled functionality retains its dependencies;
-missing values fail ordinary evaluation or option validation. Deferred home
-declarations follow the [alias contract](#alias-contract).
+Disabled functionality contributes no effects and does not evaluate
+feature-only dependencies. Enabled dependencies retain ordinary evaluation
+errors; deferred home declarations follow the [alias contract](#alias-contract).
 
-`config/` and host/profile modules select functionality through these
-interfaces without changing reusable defaults. Host roles are defined in
+`config/` and host/profile modules select these interfaces without changing
+reusable defaults; roles belong to
 [Host Classification](../002-host-classification/system.md).
 
-Reference: [REQ-006](requirements.md#req-006-reusable-modules-are-optional-and-disabled-by-default).
+Reference:
+[REQ-006](requirements.md#req-006-reusable-modules-are-optional-and-disabled-by-default).
 
 ### config
 
@@ -339,13 +536,13 @@ Package support and licensing follow the selected package set's settings.
 
 ### Output construction
 
-`flake.nix` supplies `pkgsUnstable` through NixOS `specialArgs`.
+`mkSystem` supplies `pkgsUnstable` through NixOS `specialArgs`.
 `pkgs/default.nix` publishes it alongside the by-name overlay using:
 
 ```nix
 final: prev: { inherit pkgsUnstable; }
 ```
 
-`transformNixosPackages` in `lib/system.nix` exports `host.pkgs`, carrying this
-namespace into host outputs and default aliases, including systems assembled
+`transformNixosPackages` in `lib/nixos-system.nix` exports `host.pkgs`, carrying
+this namespace into host outputs and default aliases, including systems assembled
 through `extend`. Exporting a package does not select it for installation.

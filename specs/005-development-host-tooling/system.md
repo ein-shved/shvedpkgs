@@ -91,6 +91,42 @@ and CLI overrides retain their upstream precedence.
 NixOS updates replace system defaults while preserving user configuration,
 credentials and state.
 
+## Standalone development homes
+
+The source NixOS development policy selects the repository's workflow
+tools. The [HM package bridge](../001-project-architecture/system.md#shared-modules)
+delivers its configured packages to the native user environment.
+
+[REQ-001](requirements.md#req-001-development-hosts-expose-required-workflow-tools).
+
+The native Codex adapter consumes source `services.codex` and its computed
+service command, environment and restart policy. The user unit retains the
+configured primary user, home, state and control-socket selection.
+
+The adapter replaces the NixOS system-profile PATH entry with the native
+home profile and runs source preparation in that environment. System-user
+ownership becomes the native user-manager identity.
+
+The native unit starts with the user manager's `default.target` and
+restarts on failure. The distribution enables lingering for that account
+and makes its home available when the user manager starts during boot.
+
+The distribution installs shared Codex defaults and requirements at their
+original `/etc/codex` paths. Local and remote Codex retain native
+configuration precedence and the same writable user configuration and state.
+
+The profile's distribution prerequisites identify persistent user-manager
+setup and system-policy installation. Activation reports missing lingering
+and policy files through the shared distribution-prerequisite mechanism.
+
+[REQ-003](requirements.md#req-003-persistent-primary-user-codex-remote-control),
+[distribution integration](../006-graphical-hosts/system.md#graphical-home).
+
+Source conditional MCP policy applies when its application capability is
+selected, retaining its package and connection dependencies.
+
+[REQ-004](requirements.md#req-004-use-3d-modeling-and-printing-tools-through-codex).
+
 ## FreeCAD connection
 
 Codex connects to FreeCAD through `mcp_servers.freecad` in shared

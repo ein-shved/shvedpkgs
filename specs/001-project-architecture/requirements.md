@@ -40,6 +40,8 @@ Such guarantees must not implicitly extend to unrelated users or every
 host in the repository, or force a primary account onto a host that does
 not need one.
 
+Account provisioning and access-management clauses below apply to NixOS.
+
 Hosts must be able to configure the primary account's identity, home,
 password and supplementary access, retaining established default
 privileges. The account is created only when its login is configured.
@@ -198,3 +200,31 @@ environment, service or other optional capability onto every host.
 - WHEN a host disables an optional capability
 - AND other selected functionality does not depend on that capability
 - THEN the other functionality remains available
+
+## REQ-007: Manage user environments on an existing Linux system
+
+The repository must support standalone Home Manager environments on an
+existing Linux distribution alongside its NixOS hosts.
+Hosts select the applicable user environment for their purpose.
+
+### Scenario: Apply a user environment without replacing the OS
+
+- GIVEN Linux, Nix and the configured primary account are available
+- WHEN the standalone HM configuration is applied
+- THEN the selected packages and user configuration become available
+- AND the existing OS remains installed
+- AND it manages its kernel, accounts and system services
+
+### Scenario: HM and NixOS hosts coexist
+
+- WHEN standalone HM hosts are added or extended
+- THEN existing NixOS configurations and extension behavior remain usable
+- AND each host selects its intended management scope explicitly
+
+### Scenario: Shared user behavior stays consistent
+
+- GIVEN HM and NixOS hosts select the same portable user capability
+- WHEN their environments are assembled
+- THEN they reuse that capability's shared configuration
+- AND neither host must duplicate it in its concrete host definition
+- AND shared modules declare and use the same options in both environments

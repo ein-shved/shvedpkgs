@@ -115,3 +115,32 @@ without selecting project capabilities in tests.
   preserved.
 - AND the author does not need to add project-specific configuration or
   unrelated inputs to use that definition.
+
+## REQ-004: Customize shared Debian environments
+
+Each standalone HM host needs base and graphical Debian environments,
+each with or without that host's already activated HM profile, for
+automated tests and interactive use.
+
+All four variants must share a configuration interface for user settings,
+distribution packages and additional preparation scripts.
+
+### Scenario: Obtain a host's variants
+
+- WHEN a consumer selects a standalone HM host's Debian environments
+- THEN base and graphical packages are available with and without HM
+- AND the HM variants start with that host's profile already activated
+
+### Scenario: Configure either environment
+
+- WHEN a consumer supplies user settings, packages and preparation scripts
+  for any of the four Debian variants
+- THEN the selected environment applies those settings through the same
+  configuration interface
+
+### Scenario: Share common preparation
+
+- WHEN common Debian preparation behavior changes
+- THEN automated test environments and the interactive graphical variant
+  inherit that behavior from the shared base
+- AND each consumer retains its own additional preparation
