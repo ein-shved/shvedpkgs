@@ -22,17 +22,23 @@ testers.runNixOSTest {
       '';
       blurred = pkgs.mkblur {
         src = wallpaper;
-        blur = "0x20";
+        blur = config.hm.programs.swaylock.blur;
       };
     in
     {
       imports = [
         session.node
         ../../config/desktop/niri/niri.nix
-        ../../config/desktop/swaylock
         ../../config/desktop/kitty
       ];
       home.enable = true;
+      hm.programs.swaylock = {
+        enable = true;
+        settings = {
+          color = "000000";
+          show-keyboard-layout = true;
+        };
+      };
       # Use the shared NixOS VM policy for managed package installation.
       home-manager.useUserPackages = true;
       hardware = {
@@ -49,16 +55,9 @@ testers.runNixOSTest {
         };
       };
       environment.etc."expected-swaylock-images".text = ''
-        image=DP-1:${blurred}
-        image=DP-2:${blurred}
-        image=${blurred}
+        ${blurred}
       '';
-      assertions = [
-        {
-          assertion = config.hm.programs.swaylock.package == pkgs.swaylock;
-          message = "Wallpaper configuration preserves Home Manager's swaylock package";
-        }
-      ];
+      environment.etc."expected-swaylock-backend".text = toString pkgs.swaylock;
       virtualisation = {
         memorySize = 1536;
         cores = 1;
@@ -66,7 +65,7 @@ testers.runNixOSTest {
       };
     };
   testScript =
-    { nodes, ... }:
+    { ... }:
     ''
       import json
       import os
@@ -121,7 +120,9 @@ testers.runNixOSTest {
           assert 'Mod+Q { close-window; }' in rendered
           machine.succeed("grep -Fx color=000000 /home/fixture/.config/swaylock/config")
           machine.succeed("grep -Fx show-keyboard-layout /home/fixture/.config/swaylock/config")
-          machine.succeed("grep '^image=' /home/fixture/.config/swaylock/config | cmp - /etc/expected-swaylock-images")
+          machine.fail(
+              "grep '^image=' /home/fixture/.config/swaylock/config"
+          )
 
           login()
           machine.wait_until_tty_matches("1", "fixture@machine", timeout=30)
@@ -177,12 +178,21 @@ testers.runNixOSTest {
           locker_pid = machine.succeed("cat /tmp/swaylock.pid").strip()
           assert locker_pid.isdecimal() and int(locker_pid) > 0, locker_pid
           locker_exe = machine.succeed(f"readlink /proc/{locker_pid}/exe").strip()
-          assert locker_exe.startswith("${nodes.machine.hm.programs.swaylock.package}/"), locker_exe
+          backend = machine.succeed(
+              "cat /etc/expected-swaylock-backend"
+          ).strip()
+          assert locker_exe.startswith(backend + "/"), locker_exe
           lock_log = machine.succeed("cat /tmp/swaylock.log")
-          for entry in machine.succeed("cat /etc/expected-swaylock-images").splitlines():
-              value = entry.removeprefix("image=")
-              output, path = value.split(":", 1) if ":" in value else ("*", value)
-              assert f"Loaded image {path} for output {output}" in lock_log, lock_log
+          assert "swaylock-monitor-wrapper:" not in lock_log, lock_log
+          image = machine.succeed("cat /etc/expected-swaylock-images").strip()
+          expected_outputs = ["*"] + [
+              name for name, output in outputs.items()
+              if output.get("current_mode") is not None
+              and name in ("DP-1", "DP-2")
+          ]
+          for output in expected_outputs:
+              loaded = f"Loaded image {image} for output {output}"
+              assert loaded in lock_log, lock_log
 
           machine.send_chars("wrong-password\n")
           machine.wait_until_succeeds("grep -F 'pam_authenticate failed:' /tmp/swaylock.log", timeout=30)

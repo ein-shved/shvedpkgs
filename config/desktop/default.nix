@@ -35,6 +35,13 @@ in
       networkmanagerapplet
     ];
     hm = mkGraphic {
+      programs.swaylock = {
+        enable = true;
+        settings = {
+          color = "000000";
+          show-keyboard-layout = true;
+        };
+      };
       services.swaync.enable = true;
       home.pointerCursor = {
         gtk.enable = true;

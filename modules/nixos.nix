@@ -5,6 +5,7 @@
     ./applications/misc/printing3d/freecad
     ./applications/misc/translate-shell
     ./applications/networking
+    ./desktop/swaylock.nix
     ./employment/kl
     ./employment/kl/domain
     ./employment/kl/remote
