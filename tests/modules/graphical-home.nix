@@ -105,7 +105,7 @@ let
     connection = websocket.create_connection(target["webSocketDebuggerUrl"], suppress_origin=True)
     print("DevTools connected", flush=True)
     connection.send(json.dumps({"id": 0, "method": "Page.navigate",
-      "params": {"url": "brave://policy"}}))
+      "params": {"url": "chrome://policy"}}))
     while True:
         navigation = json.loads(connection.recv())
         if navigation.get("id") == 0:
@@ -125,6 +125,13 @@ let
       visit(document);
       return rows;
     })()"""
+    expected = {
+        "PasswordManagerEnabled": "false",
+        "DefaultSearchProviderEnabled": "true",
+        "DefaultSearchProviderName": "DuckDuckGo",
+        "DefaultSearchProviderSearchURL": "https://duckduckgo.com/?q={searchTerms}",
+        "DefaultSearchProviderSuggestURL": "https://duckduckgo.com/ac/?q={searchTerms}&type=list",
+    }
     for request_id in range(1, 61):
         connection.send(json.dumps({"id": request_id, "method": "Runtime.evaluate",
           "params": {"expression": expression, "returnByValue": True}}))
@@ -135,16 +142,21 @@ let
         if request_id == 1:
             print("First policy evaluation:", json.dumps(result), flush=True)
         rows = result.get("result", {}).get("result", {}).get("value", [])
-        matching = [row for row in rows if "PasswordManagerEnabled" in row]
-        if matching:
-            row = " ".join(matching[0].split())
-            print(row)
-            assert "false" in row and "Platform" in row and "OK" in row, row
+        matching = {}
+        for row in rows:
+            fields = row.split()
+            if fields and fields[0] in expected:
+                matching[fields[0]] = " ".join(fields)
+        if expected.keys() <= matching.keys():
+            for name, value in expected.items():
+                row = matching[name]
+                print(row)
+                assert value in row and "Platform" in row and "OK" in row, row
             break
         time.sleep(1)
     else:
         print("Last policy evaluation:", json.dumps(result), flush=True)
-        raise AssertionError("Effective PasswordManagerEnabled policy was not displayed")
+        raise AssertionError("Effective browser policies were not displayed")
   '';
 in
 testers.runNixOSTest {
@@ -460,7 +472,7 @@ testers.runNixOSTest {
           session_diagnostics()
           raise
       # Browser policy covers the original post-reboot session only.
-      machine.succeed(niri("action spawn -- brave --no-sandbox --user-data-dir=/home/fixture/browser-test --remote-debugging-port=9222 brave://policy"))
+      machine.succeed(niri("action spawn -- chromium --no-sandbox --user-data-dir=/home/fixture/browser-test --remote-debugging-port=9222 chrome://policy"))
       machine.wait_until_succeeds("${policyPython}/bin/python3 -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:9222/json')\"", timeout=120)
       try:
           machine.succeed("${policyPython}/bin/python3 -u ${policyProbe} > /tmp/browser-policy-probe.log 2>&1", timeout=90)
@@ -478,11 +490,11 @@ testers.runNixOSTest {
           machine.wait_until_succeeds("${policyPython}/bin/python3 -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/', timeout=5)\"", timeout=30)
           machine.succeed(screen_cast_probe("open") + " > /tmp/screencast-probe.log 2>&1", timeout=30)
           machine.wait_until_succeeds(
-              niri("--json windows") + " | ${policyPython}/bin/python3 -c " + shlex.quote("import json,sys; assert any(w.get('title') == 'Screen sharing integration - Brave' for w in json.load(sys.stdin))"),
+              niri("--json windows") + " | ${policyPython}/bin/python3 -c " + shlex.quote("import json,sys; assert any(w.get('title') == 'Screen sharing integration - Chromium' for w in json.load(sys.stdin))"),
               timeout=30,
           )
           browser_windows = json.loads(machine.succeed(niri("--json windows")))
-          browser_window = next(window for window in browser_windows if window.get("title") == "Screen sharing integration - Brave")
+          browser_window = next(window for window in browser_windows if window.get("title") == "Screen sharing integration - Chromium")
           machine.succeed(niri(f"action focus-window --id {browser_window['id']}"))
           machine.send_key("ret")
           chooser_expression = "any(w.get('title') == 'Share Screen' and w.get('app_id') == 'xdg-desktop-portal-gnome' for w in json.load(sys.stdin))"

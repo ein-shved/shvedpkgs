@@ -209,7 +209,7 @@ requires matching account and keyring passwords.
 Reference:
 [REQ-002](requirements.md#req-002-persistent-password-storage-for-applications).
 
-Graphical host browser policy selects Brave and sets the managed
+Graphical host browser policy selects ungoogled-chromium and sets the managed
 `PasswordManagerEnabled = false` policy for Brave, Chromium and Google Chrome.
 Additional browser configurations must supply an equivalent managed policy
 disabling built-in website password saving.

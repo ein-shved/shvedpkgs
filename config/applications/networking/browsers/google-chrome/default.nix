@@ -2,17 +2,15 @@
 {
   config = {
     environment.graphicPackages = [
-      pkgs.brave
+      pkgs.ungoogled-chromium
     ];
     programs.chromium = {
       enable = config.hardware.isGraphic;
-      defaultSearchProviderSearchURL = ''
-        https://encrypted.google.com/search?q={searchTerms}&{google:RLZ}{google:originalQueryForSuggestion}{google:assistedQueryStats}{google:searchFieldtrialParameter}{google:searchClient}{google:sourceId}{google:instantExtendedEnabledParameter}ie={inputEncoding}
-      '';
-      defaultSearchProviderSuggestURL = ''
-        https://encrypted.google.com/complete/search?output=chrome&q={searchTerms}
-      '';
+      defaultSearchProviderEnabled = true;
+      defaultSearchProviderSearchURL = "https://duckduckgo.com/?q={searchTerms}";
+      defaultSearchProviderSuggestURL = "https://duckduckgo.com/ac/?q={searchTerms}&type=list";
       extraOpts = {
+        "DefaultSearchProviderName" = "DuckDuckGo";
         "PasswordManagerEnabled" = false;
         "SpellcheckEnabled" = true;
         "SpellcheckLanguage" = [
