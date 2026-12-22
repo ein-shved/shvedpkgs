@@ -15,4 +15,5 @@
       };
     }
   ];
+  NB-4206-LNX.configs = [ ./NB-4206-LNX/configuration.nix ];
 }
