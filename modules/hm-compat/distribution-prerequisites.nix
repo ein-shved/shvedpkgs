@@ -39,6 +39,11 @@ let
       - /usr/bin/swaylock with the distribution's working PAM configuration.
     ''}
 
+    ${lib.optionalString config.services.blueman-applet.enable ''
+      Bluetooth control requires BlueZ and the system-wide Blueman D-Bus
+      mechanism and polkit rules. HM provides the manager and tray applet.
+    ''}
+
     ${lib.optionalString osConfig.hardware.isDevelopment ''
       Development commands use the distribution's Docker engine and device
       permissions for hardware development where those capabilities are used.

@@ -37,6 +37,14 @@ in
   # The distribution's PAM session starts and unlocks this provider.
   services.gnome-keyring.enable = lib.mkIf cfg.enable (lib.mkForce false);
   services.polkit-gnome.enable = cfg.enable;
+  services.blueman-applet.enable = lib.mkDefault (
+    osConfig.hardware.isGraphic && osConfig.services.blueman.enable
+  );
+  # Blueman's D-Bus entry needs this unit; HM imports package units from share.
+  xdg.configFile."systemd/user/blueman-manager.service" =
+    lib.mkIf config.services.blueman-applet.enable {
+      source = "${config.services.blueman-applet.package}/lib/systemd/user/blueman-manager.service";
+    };
   systemd.user.services.nm-applet = lib.mkIf osConfig.programs.nm-applet.enable {
     Unit = applet.unitConfig;
     Service = applet.serviceConfig // lib.optionalAttrs (appletEnvironment != { }) {
