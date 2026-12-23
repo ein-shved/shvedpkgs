@@ -1,5 +1,5 @@
 {
-  runCommand,
+  lib,
   gnupg,
   pass,
   git,
@@ -7,13 +7,11 @@
 }:
 let
   directory = "/var/lib/pass-fixture";
+  key = "${directory}/gpg key-$fixture.id";
 in
 {
-  # The package interface is real; its disposable key is generated in the VM.
-  key = runCommand "pass-fixture-key" { } ''
-    mkdir -p "$out"
-    ln -s ${directory}/gpg.id "$out/gpg.id"
-  '';
+  # The disposable key file is generated in the VM.
+  inherit key;
   repository = "file://${directory}/password-store.git";
   node = {
     systemd.services.pass-fixture = {
@@ -41,7 +39,7 @@ in
         gpg --batch --pinentry-mode loopback --passphrase fixture-passphrase \
           --quick-generate-key 'Fixture <fixture@example.invalid>' rsa2048 encr 0
         gpg --batch --pinentry-mode loopback --passphrase fixture-passphrase \
-          --export-secret-keys fixture@example.invalid > ${directory}/gpg.id
+          --export-secret-keys fixture@example.invalid > ${lib.escapeShellArg key}
         gpg --batch --with-colons --with-keygrip \
           --list-secret-keys fixture@example.invalid |
           awk -F: '$1 == "grp" { print $10 }' > ${directory}/keygrips
@@ -53,7 +51,7 @@ in
         printf '%s\n' fixture-secret | pass insert --multiline fixture
         git clone --bare "$PASSWORD_STORE_DIR" ${directory}/password-store.git
         chmod 0755 ${directory}
-        chmod 0644 ${directory}/gpg.id
+        chmod 0644 ${lib.escapeShellArg key}
         chmod -R a+rX ${directory}/password-store.git
         touch ${directory}/ready
       '';

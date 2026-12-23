@@ -10,9 +10,8 @@ without graphical services or Home Manager. Host policy selects this feature.
 
 Private host configuration supplies these optional inputs:
 
-- `programs.pass.gpgid`: package containing `gpg.id`. Setup identifies the key
-  by its machine-readable fingerprint and imports it if the secret key is
-  absent.
+- `programs.pass.gpgid`: GPG key file. Setup identifies the key by its
+  machine-readable fingerprint and imports it if the secret key is absent.
 - `programs.pass.giturl`: password repository URL. With both inputs, setup
   clones it into the user's pass store, following the repository's default
   branch. An existing Git-backed store is retained.

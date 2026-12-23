@@ -9,7 +9,7 @@ let
 in
 testers.runNixOSTest {
   name = "pass";
-  nodes.machine = { config, ... }: {
+  nodes.machine = { config, lib, ... }: {
     imports = [
       session.node
       fixture.node
@@ -26,7 +26,7 @@ testers.runNixOSTest {
       gpgid = fixture.key;
       giturl = fixture.repository;
     };
-    programs.gnupg.agent.pinentryPackage = pinentry;
+    programs.gnupg.agent.pinentryPackage = lib.mkForce pinentry;
     assertions = [
       {
         assertion = config.programs.gnupg.agent.enable && config.home.enable;

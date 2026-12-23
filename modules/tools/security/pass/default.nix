@@ -7,7 +7,7 @@
 let
   cfg = config.programs.pass;
   passExt = pkgs.pass.withExtensions (exts: [ exts.pass-otp ]);
-  key = "${cfg.gpgid}/gpg.id";
+  key = cfg.gpgid;
   hasKey = cfg.gpgid != null;
   hasRemote = cfg.giturl != null;
 
@@ -20,8 +20,10 @@ let
       pkgs.git
     ];
     text = ''
+      # Configured file paths are literal, including any dollar signs.
+      # shellcheck disable=SC2016
       passKeyFingerprint="$(gpg --batch --with-colons \
-        --import-options show-only --import "${key}" | \
+        --import-options show-only --import ${lib.escapeShellArg (toString key)} | \
         awk -F: \
           '$1 == "fpr" && !found { print $10; found = 1 }')"
       if [ -z "$passKeyFingerprint" ]; then
@@ -32,7 +34,8 @@ let
         --list-secret-keys "$passKeyFingerprint" 2>/dev/null | \
         awk -F: \
           '$1 == "sec" { found = 1 } END { exit !found }'; then
-        gpg --batch --import "${key}"
+        # shellcheck disable=SC2016
+        gpg --batch --import ${lib.escapeShellArg (toString key)}
       fi
     ''
     + lib.optionalString hasRemote ''
@@ -62,8 +65,8 @@ in
     programs.pass = {
       enable = mkEnableOption "Whether to deploy gnupass db";
       gpgid = mkOption {
-        type = types.nullOr types.package;
-        description = "Package with gpg.id file in out path";
+        type = types.nullOr types.path;
+        description = "GPG key file";
         default = null;
       };
       giturl = mkOption {
@@ -76,6 +79,9 @@ in
   config = lib.mkIf cfg.enable {
     environment.systemPackages = [ passExt ];
     hm.systemd.user.services.pass-setup = lib.mkIf hasKey passSetupService;
-    programs.gnupg.agent.enable = true;
+    programs.gnupg.agent = {
+      enable = true;
+      pinentryPackage = pkgs.pinentry-curses;
+    };
   };
 }
