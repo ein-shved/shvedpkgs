@@ -9,6 +9,7 @@ let
     ./modules/graphical-home.nix
     ./modules/hm-bootstrap.nix
     ./modules/hm-agenix.nix
+    ./modules/niri-awww.nix
     ./modules/niri-swaylock.nix
     ./modules/nixos-cli-module.nix
     ./modules/codex-service.nix
