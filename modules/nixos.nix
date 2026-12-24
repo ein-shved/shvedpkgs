@@ -26,6 +26,7 @@
     ./services/codex
     ./services/gerrit
     ./services/navidrome
+    ./services/opencode
     ./services/networking/cntlm-gss
     ./services/networking/klvpn
     ./services/nginx/proxies
