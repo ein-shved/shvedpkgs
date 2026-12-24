@@ -45,6 +45,7 @@ let
     ./modules/nss-token-cleanup.nix
     ./modules/browser-firefox.nix
     ./modules/browser-chromium.nix
+    ./modules/chromium-policy-activation.nix
     ./modules/gaming.nix
     ./modules/gaming-steam-disabled.nix
     ./modules/cntlm.nix

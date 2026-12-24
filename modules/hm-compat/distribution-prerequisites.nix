@@ -101,7 +101,9 @@ let
     ''}
 
     The policy files below are generated from the shared project options.
-    Install them at their matching /etc paths as administrator.
+    As a temporary workaround until system-manager is used, HM activation
+    installs Chromium managed policies through sudo when missing or outdated.
+    Install the other files at their matching /etc paths as administrator.
 
     ${lib.optionalString osConfig.hardware.isGraphic ''
       Missing or outdated browser policy leaves its password-storage

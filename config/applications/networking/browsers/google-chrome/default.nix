@@ -2,7 +2,9 @@
 {
   config = {
     environment.graphicPackages = [
-      pkgs.ungoogled-chromium
+      (pkgs.ungoogled-chromium.override (old: {
+        commandLineArgs = (old.commandLineArgs or "") + " --webrtc-ip-handling-policy=default";
+      }))
     ];
     programs.chromium = {
       enable = config.hardware.isGraphic;
@@ -11,6 +13,7 @@
       defaultSearchProviderSuggestURL = "https://duckduckgo.com/ac/?q={searchTerms}&type=list";
       extraOpts = {
         "DefaultSearchProviderName" = "DuckDuckGo";
+        "RestoreOnStartup" = 1;
         "PasswordManagerEnabled" = false;
         "SpellcheckEnabled" = true;
         "SpellcheckLanguage" = [
