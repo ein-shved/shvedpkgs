@@ -82,6 +82,7 @@
       ];
 
       hmModules = [
+        agenix.homeManagerModules.default
         ./modules/hm.nix
         niri-flake.homeModules.niri
       ];

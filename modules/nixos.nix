@@ -17,6 +17,7 @@
     ./hardware/monitors
     ./hardware/power
     ./testing/debian-vm.nix
+    ./home/agenix.nix
     ./home/homedir.nix
     ./home/user.nix
     ./media

@@ -14,7 +14,7 @@ let
       if lib.hasPrefix "/" file.target then file.target else "${config.home.homeDirectory}/${file.target}";
     inherit (file) source;
   }) files;
-  needsPrerequisites = osConfig.hardware.isGraphic || osConfig.services.codex.enable;
+  needsPrerequisites = osConfig.hardware.isGraphic || osConfig.services.codex.enable || config.age.enable;
   instruction = ''
     The standalone profile requires the distribution to provide:
 
@@ -47,6 +47,13 @@ let
     ${lib.optionalString osConfig.hardware.isDevelopment ''
       Development commands use the distribution's Docker engine and device
       permissions for hardware development where those capabilities are used.
+    ''}
+
+    ${lib.optionalString config.age.enable ''
+      Agenix uses the managed user's age.identityPaths. Encrypted secrets must
+      include a recipient matching one of those identities. Plaintext generations
+      stay in the user's runtime directory, reached through ${config.age.secretsDir}.
+      The pass setup service waits for agenix before importing its configured key.
     ''}
 
     ${lib.optionalString osConfig.services.codex.enable ''

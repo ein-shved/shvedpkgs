@@ -8,6 +8,7 @@ let
     ./modules/host-assembly.nix
     ./modules/graphical-home.nix
     ./modules/hm-bootstrap.nix
+    ./modules/hm-agenix.nix
     ./modules/niri-swaylock.nix
     ./modules/nixos-cli-module.nix
     ./modules/codex-service.nix

@@ -1,5 +1,6 @@
 {
   imports = [
+    ./agenix.nix
     ./audio.nix
     ./codex.nix
     ./desktop.nix
