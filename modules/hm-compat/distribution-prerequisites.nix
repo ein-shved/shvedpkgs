@@ -15,6 +15,7 @@ let
     inherit (file) source;
   }) files;
   needsPrerequisites = osConfig.hardware.isGraphic || osConfig.services.codex.enable || config.age.enable;
+  codexServiceEnabled = osConfig.services.codex.enable && osConfig.services.codex.service.enable;
   instruction = ''
     The standalone profile requires the distribution to provide:
 
@@ -57,17 +58,20 @@ let
     ''}
 
     ${lib.optionalString osConfig.services.codex.enable ''
+      Install the generated /etc/codex/config.toml and requirements.toml below.
+      They provide native system policy for both local CLI and remote work.
+
+      Codex uses the user's existing ${osConfig.services.codex.codexHome};
+      configuration, authentication and state there remain user-owned.
+    ''}
+
+    ${lib.optionalString codexServiceEnabled ''
       Persistent Codex requires the primary user's home to be available at
       boot and a lingering systemd user manager, enabled by the administrator:
 
         sudo loginctl enable-linger ${lib.escapeShellArg osConfig.user.name}
 
-      Install the generated /etc/codex/config.toml and requirements.toml below.
-      They provide native system policy for both local CLI and remote work.
-
       Then run systemctl --user restart codex.service to load installed policy.
-      The managed service uses the user's existing ${osConfig.services.codex.codexHome};
-      configuration, authentication and state there remain user-owned.
     ''}
 
     ${lib.optionalString osConfig.hardware.isGraphic ''
@@ -128,7 +132,7 @@ in
       if ${lib.boolToString (osConfig.hardware.isGraphic && config.xdg.portal.enable)} && [[ ! -x /usr/bin/fusermount3 ]]; then
         warnEcho "Missing distribution FUSE3 helper: /usr/bin/fusermount3"
       fi
-      ${lib.optionalString osConfig.services.codex.enable ''
+      ${lib.optionalString codexServiceEnabled ''
         if [[ "$(${pkgs.systemd}/bin/loginctl show-user ${lib.escapeShellArg osConfig.user.name} -p Linger --value 2>/dev/null)" != yes ]]; then
           warnEcho ${lib.escapeShellArg "Persistent Codex requires distribution lingering: sudo loginctl enable-linger ${osConfig.user.name}"}
         fi

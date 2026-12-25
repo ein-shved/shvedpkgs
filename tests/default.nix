@@ -15,6 +15,7 @@ let
     ./modules/nixos-cli-module.nix
     ./modules/codex-service.nix
     ./modules/codex-config.nix
+    ./modules/codex-selection.nix
     ./modules/opencode.nix
     ./modules/freecad-mcp
     ./modules/prusaslicer-mcp

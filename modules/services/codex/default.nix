@@ -14,7 +14,10 @@ let
 in
 {
   options.services.codex = {
-    enable = lib.mkEnableOption "the shared Codex app-server";
+    enable = lib.mkEnableOption "the Codex CLI and shared configuration";
+    service.enable = lib.mkEnableOption "the persistent Codex app-server" // {
+      default = true;
+    };
     package = lib.mkOption {
       type = lib.types.package;
       default = pkgs.codex;
@@ -59,7 +62,7 @@ in
     environment.systemPackages = [ cfg.package ];
     environment.etc."codex/config.toml".source = toml.generate "codex-config.toml" cfg.settings;
     environment.etc."codex/requirements.toml".source = toml.generate "codex-requirements.toml" cfg.requirements;
-    systemd.services.codex = {
+    systemd.services.codex = lib.mkIf cfg.service.enable {
       description = "Shared Codex app-server";
       restartTriggers = [ config.environment.etc."codex/requirements.toml".source ];
       wantedBy = [ "multi-user.target" ];

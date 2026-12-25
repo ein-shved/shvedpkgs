@@ -54,9 +54,10 @@ The repository provides the NixOS service `services.codex` for
 
 | Option | Default / meaning |
 | --- | --- |
-| `enable` | `false` |
+| `enable` | `false`; installs the package and shared configuration. |
+| `service.enable` | `true`; runs the app-server when Codex is enabled. |
 | `package` | `pkgs.codex` |
-| `user` | Required existing account. |
+| `user` | Existing account required by the app-server. |
 | `home` | Selected account's home. |
 | `codexHome` | `${home}/.codex`; configuration, authentication and state. |
 | `settings` | `{}`; TOML-compatible shared system defaults. |
@@ -65,16 +66,26 @@ The repository provides the NixOS service `services.codex` for
 
 For `hardware.isDevelopment`, development policy enables the service and
 remote control for the primary user with the repository's `pkgs.codex`.
+
 When enabled, the module installs the selected package system-wide
 ([REQ-001](requirements.md#req-001-development-hosts-expose-required-workflow-tools)).
 
-Systemd runs the selected package approximately as
+`service.enable` controls the persistent app-server independently of the
+package and shared configuration, following the
+[optional-capability contract](../001-project-architecture/requirements.md#req-006-reusable-modules-are-optional-and-disabled-by-default).
+
+The enabled module renders `settings` and `requirements` to
+`/etc/codex/config.toml` and `/etc/codex/requirements.toml`.
+These files remain selected with `service.enable = false`.
+
+When selected, systemd runs the package approximately as
 `codex app-server [--remote-control] --listen unix://[<socketPath>]`.
+
 It starts at boot as `user`, with `home` as working directory and `HOME`,
 and `codexHome` as `CODEX_HOME`.
 
-It prepares the state directory, stays running after logout and restarts
-on failure. The enabled module renders `settings` to `/etc/codex/config.toml`.
+The service prepares the state directory, stays running after logout and
+restarts on failure.
 
 Repository policy supplies enabled Codex installations with
 `model_reasoning_effort = "xhigh"` and `tui.vim_mode_default = true`,
@@ -103,21 +114,24 @@ The native Codex adapter consumes source `services.codex` and its computed
 service command, environment and restart policy. The user unit retains the
 configured primary user, home, state and control-socket selection.
 
+The unit follows source `service.enable`. When it is false, the native
+environment retains the CLI, `CODEX_HOME` and staged shared configuration.
+
 The adapter replaces the NixOS system-profile PATH entry with the native
 home profile and runs source preparation in that environment. System-user
 ownership becomes the native user-manager identity.
 
-The native unit starts with the user manager's `default.target` and
-restarts on failure. The distribution enables lingering for that account
-and makes its home available when the user manager starts during boot.
+The selected native unit starts with the user manager's `default.target`
+and restarts on failure. The distribution enables lingering for that
+account and makes its home available when the user manager starts at boot.
 
 The distribution installs shared Codex defaults and requirements at their
 original `/etc/codex` paths. Local and remote Codex retain native
 configuration precedence and the same writable user configuration and state.
 
-The profile's distribution prerequisites identify persistent user-manager
-setup and system-policy installation. Activation reports missing lingering
-and policy files through the shared distribution-prerequisite mechanism.
+The profile's distribution prerequisites identify system-policy installation
+and, when the service is selected, persistent user-manager setup.
+Activation reports missing policy files and service-required lingering.
 
 [REQ-003](requirements.md#req-003-persistent-primary-user-codex-remote-control),
 [distribution integration](../006-graphical-hosts/system.md#graphical-home).

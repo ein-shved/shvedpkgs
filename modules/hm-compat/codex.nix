@@ -34,7 +34,7 @@ let
 in
 {
   config = lib.mkIf cfg.enable {
-    assertions = [
+    assertions = lib.optionals cfg.service.enable [
       {
         assertion =
           cfg.user == config.home.username && service.serviceConfig.User == config.home.username;
@@ -42,7 +42,7 @@ in
       }
     ];
     home.sessionVariables.CODEX_HOME = cfg.codexHome;
-    systemd.user.services.codex = {
+    systemd.user.services.codex = lib.mkIf cfg.service.enable {
       # System-manager network and mount ordering is a distro prerequisite.
       Unit = lib.mapAttrs (
         name: value:
