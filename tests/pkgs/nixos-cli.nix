@@ -70,6 +70,8 @@ testers.runNixOSTest {
       };
     };
     users.users.root.openssh.authorizedKeys.keys = [ keys.snakeOilEd25519PublicKey ];
+    # Keep user managers alive across repeated SSH sessions and activations.
+    services.logind.settings.Login.UserStopDelaySec = "infinity";
     # Keep failure cases independent of any previous sudo authentication.
     security.sudo.extraConfig = ''
       Defaults timestamp_timeout=0,passwd_tries=1
@@ -191,6 +193,7 @@ testers.runNixOSTest {
               PasswordAuthentication = false;
             };
           };
+          services.logind.settings.Login.UserStopDelaySec = "infinity";
           users.users = {
             root.openssh.authorizedKeys.keys = [ keys.snakeOilEd25519PublicKey ];
           }

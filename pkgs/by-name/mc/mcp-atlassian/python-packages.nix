@@ -1,6 +1,18 @@
 { lib, pkgsUnstable }:
 pkgsUnstable.python3Packages.overrideScope (
   final: prev: {
+    fastmcp = prev.fastmcp.overridePythonAttrs (old: {
+      # Backport upstream's stable session keys while retaining the MCP 1.x API.
+      patches = (old.patches or [ ]) ++ [
+        (pkgsUnstable.fetchpatch {
+          url = "https://github.com/PrefectHQ/fastmcp/commit/3522a98766faa6c7e8afe4184ce8a9a3c67be703.patch";
+          includes = [ "tests/server/providers/proxy/test_stateful_proxy_client.py" ];
+          hunks = [ 3 4 ];
+          hash = "sha256-wptJnwp2JuYxliP5Tzc/+kMDCwxQSA/KIyUdmQLcENI=";
+        })
+      ];
+    });
+
     # Atlassian and FastMCP use the MCP 1.x API. Keep the application-specific
     # dependency versions here until the pinned nixpkgs supplies them.
     mcp = prev.mcp_1.overridePythonAttrs {
