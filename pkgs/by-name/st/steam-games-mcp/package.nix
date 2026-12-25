@@ -13,6 +13,8 @@ buildNpmPackage {
     tag = "v0.18.0";
     hash = "sha256-GTQcWryWYm/MZ13S6WA0plKEuwe0PY/8284aHOAfXf4=";
   };
+  patches = [ ./e2e-cache-clock.patch ];
+
   npmDepsHash = "sha256-SRNCbPZT4ArovzNYvXpkpXNIfOlut+QKXPfRUlqvn+Y=";
   npmFlags = [ "--ignore-scripts" ];
 

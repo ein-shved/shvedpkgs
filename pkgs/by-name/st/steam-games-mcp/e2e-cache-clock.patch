@@ -1,0 +1,43 @@
+Freeze the client clock when checking cache TTLs over real stdio.
+Server startup under build load can exceed the old one-second allowance.
+
+--- a/src/__tests__/e2e.test.ts
++++ b/src/__tests__/e2e.test.ts
+@@ -144,4 +144,8 @@
+       return;
+     }
++    // Cache expiry is computed in the client process. Freeze its clock so
++    // starting the real server under load cannot shift the TTL assertions.
++    const now = Date.now();
++    t.mock.method(Date, "now", () => now);
+     const HOUR_MS = 3_600_000;
+     const sandbox = makeSandbox();
+@@ -173,10 +177,10 @@
+         const promptsWrite = writes.find((w) => w.method === "prompts/list");
+         assert.ok(toolsWrite, "tools/list should write a cache entry under the modern era");
+         assert.equal(toolsWrite?.scope, "public");
+-        assert.ok(
+-          toolsWrite!.expiresAt! >= before + HOUR_MS - 10_000 &&
+-            toolsWrite!.expiresAt! <= before + HOUR_MS + 10_000,
+-          `tools/list's expiresAt should be ~1h out, got ${toolsWrite?.expiresAt} (before=${before})`,
++        assert.equal(
++          toolsWrite!.expiresAt,
++          before + HOUR_MS,
++          "tools/list's expiresAt should be exactly 1h out",
+         );
+         assert.equal(promptsWrite?.scope, "public");
+       }
+@@ -213,9 +217,10 @@
+           "public",
+           "the legacy era must never see the modern-era cache hint",
+         );
+-        assert.ok(
+-          toolsWrite!.expiresAt! <= before + 1000,
+-          `legacy era's entry should be immediately stale, got expiresAt=${toolsWrite?.expiresAt} (before=${before})`,
++        assert.equal(
++          toolsWrite!.expiresAt,
++          before,
++          "legacy era's entry should be immediately stale",
+         );
+       }
+     } finally {
