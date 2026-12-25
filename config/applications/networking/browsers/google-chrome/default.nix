@@ -3,7 +3,10 @@
   config = {
     environment.graphicPackages = [
       (pkgs.ungoogled-chromium.override (old: {
-        commandLineArgs = (old.commandLineArgs or "") + " --webrtc-ip-handling-policy=default";
+        commandLineArgs =
+          (old.commandLineArgs or "")
+          + " --webrtc-ip-handling-policy=default"
+          + " --enable-features=WebContentsForceDark";
       }))
     ];
     programs.chromium = {
