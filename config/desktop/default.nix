@@ -52,6 +52,7 @@ in
       };
       services.swaync.enable = true;
       home.pointerCursor = {
+        enable = true;
         gtk.enable = true;
         package = pkgs.all-themes;
         name = "Bibata-Modern-Classic";

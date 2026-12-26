@@ -1,8 +1,8 @@
 {
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
     home-manager = {
-      url = "github:nix-community/home-manager/release-26.05";
+      url = "github:nix-community/home-manager/release-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -60,6 +60,10 @@
         nixpkgs.overlays = [
           agenix.overlays.default
           niri.overlays.default
+          # The view_offset fork uses libdisplay-info-sys 0.3, which requires < 0.4.
+          (final: prev: {
+            niri = prev.niri.override { libdisplay-info = final.libdisplay-info_0_3; };
+          })
         ];
       };
 
@@ -71,6 +75,13 @@
         vim.nixosModules.default
         home-manager.nixosModules.default
         niri-flake.nixosModules.niri
+        # The manual would otherwise evaluate niri-flake's unused default,
+        # which still requires the removed libdisplay-info 0.2.
+        {
+          options.programs.niri.package = lib.mkOption {
+            defaultText = lib.literalExpression "niri-flake.packages.\${system}.niri-stable";
+          };
+        }
         nix-index-database.nixosModules.nix-index
         nixos-generators.nixosModules.all-formats
         disco.nixosModules.default

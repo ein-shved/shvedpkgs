@@ -1,4 +1,4 @@
-{ lib, config, pkgs, ... }:
+{ lib, config, ... }:
 let
   cfg = config.services.matrix-continuwuity;
   domain = cfg.settings.global.server_name;
@@ -7,7 +7,6 @@ in
   config = lib.mkIf config.hardware.isNas {
     services.matrix-continuwuity = {
       enable = true;
-      package = pkgs.matrix-continuwuity_latest;
       settings = {
         global = {
           server_name = "matrix.shved.org";
