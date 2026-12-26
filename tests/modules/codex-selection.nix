@@ -146,6 +146,10 @@ pkgs.runCommand "codex-selection"
             requirements = tomllib.load(source)
         assert requirements["default_permissions"] == "workspace-git"
         assert requirements["features"]["network_proxy"] is True
+        denied = set(requirements["permissions"]["filesystem"]["deny_read"])
+        assert {"~/.config", "~/.cache", "~/.local"} <= denied
+        assert {"~/.codex/config.toml", "~/.codex/auth.json", "~/.codex/sessions"} <= denied
+        assert denied.isdisjoint({"~/.codex", "~/.codex/tmp"})
         assert requirements["permissions"]["workspace-git"]["filesystem"][":workspace_roots"][".git"] == "write"
     PY
     cat "$checksJsonPath" > "$out"

@@ -73,6 +73,25 @@ testers.runNixOSTest {
           assert config["status_line"] == ["git-branch", "project-name"]
           assert config["effort"] == "xhigh"
 
+      with subtest("sandbox can run helpers but cannot read Codex state"):
+          user = "runuser -u developer -- env HOME=/home/developer CODEX_HOME=/home/developer/.codex "
+          machine.succeed(user + "mkdir -p /home/developer/.codex/tmp /home/developer/.codex/sessions")
+          machine.succeed(user + "cp ${pkgs.coreutils}/bin/true /home/developer/.codex/tmp/true")
+          for name in ["sessions/private.jsonl", "test.sqlite-wal"]:
+              machine.succeed(user + "cp ${userConfig} /home/developer/.codex/" + name)
+          for profile in ["workspace-git", ":read-only"]:
+              probe = """
+                  set -eu
+                  "$HOME/.codex/tmp/true"
+                  test ! -w "$HOME/.codex/tmp"
+                  test ! -s "$HOME/.codex/config.toml"
+                  test ! -s "$HOME/.codex/sessions/private.jsonl"
+                  test ! -s "$HOME/.codex/test.sqlite-wal"
+              """
+              machine.succeed("cd /tmp && " + user + "PATH=${pkgs.bubblewrap}/bin:$PATH "
+                              + "codex sandbox --include-managed-config -P " + profile
+                              + " -- bash -c " + shlex.quote(probe))
+
       with subtest("NixOS updates preserve local configuration and update defaults"):
           machine.succeed("${nodes.machine.system.build.toplevel}/specialisation/updated/bin/switch-to-configuration test")
           machine.wait_for_unit("codex.service")
