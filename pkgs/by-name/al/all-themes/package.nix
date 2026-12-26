@@ -10,7 +10,6 @@ symlinkJoin {
     reversal-icon-theme
     papirus-icon-theme
     zafiro-icons
-    ubuntu-themes
     gnome-themes-extra
   ];
 }
