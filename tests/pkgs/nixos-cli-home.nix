@@ -13,10 +13,7 @@ let
       defaultSystem = pkgs.stdenv.hostPlatform.system;
       modules = extensions.modules;
       homes = {
-        hmModules = [
-          ../../modules/hm.nix
-          extensions.flake-inputs.niri-flake.homeModules.niri
-        ];
+        inherit (extensions.flake-inputs.self.homes) hmModules;
         hosts.${name}.configs = [
           {
             user.name = "fixture";

@@ -9,6 +9,7 @@
   user.name = "assembly-tester";
   networking.hostName = "assembly-host";
   nixpkgs.hostPlatform = testSystem;
+  system.stateVersion = "26.05";
   imports = [ ./packages.nix ];
   hardware.isGraphic = true;
   environment.graphicPackages = [ pkgs.hello ];
