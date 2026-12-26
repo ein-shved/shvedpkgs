@@ -3,7 +3,6 @@
 , fetchurl
 , autoPatchelfHook
 , dpkg
-, gtk2
 , openssl
 , pcsclite
 }:
@@ -29,7 +28,7 @@ stdenv.mkDerivation rec {
   '';
 
   buildInputs = [
-    gtk2
+    stdenv.cc.cc.lib
     openssl
     pcsclite
   ];
