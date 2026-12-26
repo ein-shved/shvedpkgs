@@ -36,8 +36,7 @@ tests
   };
 }
 // mkHosts [
-  "Shvedov-NB"
-  "Shvedov"
+  # Shvedov and Shvedov-NB are archived in their original directories.
   "ShvedLaptop"
   "ShvedGaming"
   "ShvedMedia"
