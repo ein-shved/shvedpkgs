@@ -13,7 +13,7 @@ in
   hm.programs.waybar = {
     enable = config.hardware.isGraphic;
     systemd.enable = true;
-    systemd.target = "niri.service";
+    systemd.targets = [ "niri.service" ];
     style = ./style.css;
     settings = {
       topBar = {

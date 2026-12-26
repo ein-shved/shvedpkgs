@@ -9,17 +9,17 @@
   hm.programs.ssh = {
     enable = true;
     enableDefaultConfig = false;
-    matchBlocks."*" = {
-      addKeysToAgent = "no";
-      compression = false;
-      controlMaster = "no";
-      controlPath = "~/.ssh/master-%r@%n:%p";
-      controlPersist = "no";
-      forwardAgent = false;
-      hashKnownHosts = false;
-      serverAliveCountMax = 3;
-      serverAliveInterval = 10;
-      userKnownHostsFile = "~/.ssh/known_hosts";
+    settings."*" = {
+      AddKeysToAgent = "no";
+      Compression = false;
+      ControlMaster = "no";
+      ControlPath = "~/.ssh/master-%r@%n:%p";
+      ControlPersist = "no";
+      ForwardAgent = false;
+      HashKnownHosts = false;
+      ServerAliveCountMax = 3;
+      ServerAliveInterval = 10;
+      UserKnownHostsFile = "~/.ssh/known_hosts";
     };
   };
 }

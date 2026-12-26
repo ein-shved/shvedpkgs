@@ -1,12 +1,15 @@
 let
-  user.name = "nixos";
+  common = {
+    user.name = "nixos";
+    home.enable = true;
+    system.stateVersion = "26.05";
+  };
 in
 {
   bootWork = {
     configs = [
+      common
       {
-        inherit user;
-        home.enable = true;
         hardware.isGraphic = true;
         hardware.isDevelopment = true;
         hardware.bluetooth.enable = true;
@@ -15,9 +18,8 @@ in
   };
   bootGaming = {
     configs = [
+      common
       {
-        inherit user;
-        home.enable = true;
         hardware.isGraphic = true;
         hardware.isDevelopment = true;
         hardware.bluetooth.enable = true;
@@ -36,9 +38,8 @@ in
   };
   bootServer = {
     configs = [
+      common
       {
-        inherit user;
-        home.enable = true;
         # hardware.isNas = true; # TODO
         services.gerrit.serverId = "24247d56-4f56-473f-99f0-6680a185b369";
       }

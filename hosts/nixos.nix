@@ -28,6 +28,7 @@ tests
       {
         home.enable = true;
         user.name = "NixOS";
+        system.stateVersion = "26.05";
         hardware.isGraphic = true;
         hardware.isDevelopment = true;
       }

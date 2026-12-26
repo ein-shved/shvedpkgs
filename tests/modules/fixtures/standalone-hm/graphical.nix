@@ -5,6 +5,7 @@
     isGraphic = true;
     isDevelopment = true;
   };
+  system.stateVersion = "26.05";
   hm.home.stateVersion = "25.11";
 
   user = {

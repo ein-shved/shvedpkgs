@@ -21,7 +21,7 @@ let
               gpgid = passFixture.key;
               giturl = passFixture.repository;
             };
-            programs.gnupg.agent.pinentryPackage = pinentry;
+            programs.gnupg.agent.pinentryPackage = lib.mkForce pinentry;
             hm.systemd.user.systemctlPath = "/usr/bin/systemctl";
             hm.xdg.enable = true;
             hm.xdg.dataHome = "/home/fixture/.local/hm-share";
@@ -52,7 +52,7 @@ let
       && cfg.programs.anyrun.enable;
     session =
       builtins.elem home.pkgs.niri cfg.systemd.user.packages
-      && cfg.programs.waybar.systemd.target == "niri.service";
+      && cfg.programs.waybar.systemd.targets == [ "niri.service" ];
     graphics = cfg.targets.genericLinux.enable && cfg.targets.genericLinux.gpu.enable;
     fixtureRoles =
       home.pkgs.isLaptop && home.pkgs.isDevelopment && cfg.home.stateVersion == "25.11";

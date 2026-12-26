@@ -384,11 +384,11 @@
         "nixvim": "nixvim"
       },
       "locked": {
-        "lastModified": 1798192947,
-        "narHash": "sha256-pF7IBQxs2a5+tBtmDlGMwsp4omTQLzoiRxZD5uDmK/s=",
+        "lastModified": 1798275653,
+        "narHash": "sha256-/7aAu1r/U4Dc6nz2UVNeCSYk+9iHlRDpyW5KtuvhN7s=",
         "owner": "ein-shved",
         "repo": "vim",
-        "rev": "91f14e3f15a4b0e949d8d1505176cf55ac0f44da",
+        "rev": "84a69e5df7e24542e1434a919be81f2612cae85f",
         "type": "github"
       },
       "original": {
