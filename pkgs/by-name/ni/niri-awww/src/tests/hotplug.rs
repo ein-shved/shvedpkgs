@@ -63,7 +63,12 @@ fn read_calls(path: impl AsRef<Path>) -> Vec<Vec<String>> {
         .filter(|argument| !argument.is_empty())
         .map(|argument| String::from_utf8(argument.to_vec()).unwrap())
         .collect();
-    arguments.chunks_exact(7).map(<[String]>::to_vec).collect()
+    arguments
+        .as_chunks::<7>()
+        .0
+        .iter()
+        .map(|arguments| arguments.to_vec())
+        .collect()
 }
 
 fn background_info(root: &Path) -> Box<[BgInfo]> {
