@@ -14,22 +14,61 @@ window {
     background: rgba(35, 31, 32, 0.00);
 }
 
-window#waybar.solo {
-    color:      rgba(217, 216, 216, 1);
-    background: rgba(35, 31, 32, 0.85);
+#workspaces, #system, #custom-clock, #indicators {
+    background: rgba(180, 180, 180, 0.10);
+    border-radius: 10px;
+    margin: 3px 0;
+    padding: 0 10px;
 }
 
 #workspaces {
-    margin: 0 6px;
+    margin-left: 8px;
+    padding: 0 4px;
+}
+
+#indicators {
+    margin-right: 8px;
+}
+
+#tray {
+    margin-right: 10px;
+}
+
+#custom-notification {
+    /* Nerd Font bells extend beyond their text advance, especially in DND. */
+    min-width: 18px;
+    margin-left: 4px;
+    padding: 0 6px 0 2px;
+}
+
+@keyframes notification-pulse {
+    from { color: #ff3030; }
+    50%  { color: rgba(255, 48, 48, 0.18); }
+    to   { color: #ff3030; }
+}
+
+#custom-notification.notification,
+#custom-notification.dnd-notification,
+#custom-notification.inhibited-notification,
+#custom-notification.dnd-inhibited-notification {
+    color: #ff3030;
+    animation: notification-pulse 0.5s ease-in-out infinite;
 }
 
 #workspaces button {
+    min-height: 0;
     padding:    0 5px;
     color:      rgba(217, 216, 216, 0.4);
 }
 
 #workspaces button.visible {
     color:      rgba(217, 216, 216, 1);
+}
+
+#workspaces button.active {
+    color:      rgba(217, 216, 216, 1);
+    border-bottom: 3px solid rgba(217, 216, 216, 1);
+    border-top: 3px solid rgba(217, 216, 216, 0);
 }
 
 #workspaces button.focused {
@@ -41,13 +80,31 @@ window#waybar.solo {
     color:      rgba(238, 46, 36, 1);
 }
 
-#mode, #battery, #cpu, #memory, #network, #pulseaudio, #idle_inhibitor, #backlight, #custom-storage, #custom-spotify, #custom-weather, #custom-mail {
-    margin:     0px 6px 0px 10px;
-    min-width:  25px;
+/* Reserve a second character cell for wide Nerd Font icons. */
+#pulseaudio, #cpu, #memory {
+    padding-right: 9px;
 }
 
-#clock {
-    margin:     0px 16px 0px 10px;
+#power-profiles-daemon, #cpu, #memory, #battery {
+    padding-left: 8px;
+}
+
+#pulseaudio-slider {
+    margin-right: 8px;
+    padding: 0 12px;
+}
+
+#pulseaudio-slider trough {
+    min-width:  90px;
+    min-height: 6px;
+    background: rgba(217, 216, 216, 0.4);
+}
+
+#pulseaudio-slider highlight {
+    background: rgba(217, 216, 216, 1);
+}
+
+#custom-clock {
     min-width:  140px;
 }
 

@@ -12,6 +12,23 @@ hardware.isGraphic = true;
 
 [REQ-003](requirements.md#req-003-provide-a-graphical-user-environment-through-standalone-hm).
 
+### Statusbar
+
+Waybar's built-in modules and CSS provide per-monitor Niri window titles
+and workspace pagers, a tray and a PulseAudio slider revealed on click.
+
+Waybar uses nm-applet for network controls, SwayNC for notifications
+and pavucontrol for full audio settings.
+
+Left-clicking the clock opens a three-month popup. Escape or an outside
+click closes it. Right-clicking opens a separate tiled window with all
+twelve months and arrows to change the year.
+
+Both views arrange localized `gtk::Calendar` widgets in a `gtk::Grid`
+and highlight today.
+
+[REQ-004](requirements.md#req-004-provide-a-statusbar-on-graphical-hosts).
+
 ### Environment boundary
 
 | Part | Managed by |

@@ -1,5 +1,17 @@
-{ config, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
+  barHeight = 36;
+  # Standalone Home Manager sessions can inherit only LANG from the distribution.
+  timeLocale = config.i18n.extraLocaleSettings.LC_TIME or config.i18n.defaultLocale;
+  calendar = ''LC_TIME="''${LC_TIME:-${timeLocale}}" ${lib.getExe pkgs.waybar-calendar}'';
+  # The calendar only owns its D-Bus name while a window is open.
+  closePopup = "${lib.getExe' pkgs.glib "gapplication"} action org.shvedpkgs.WaybarCalendar close-popup 2>/dev/null || true";
+  afterPopup = command: "${closePopup}; exec ${command}";
   language = {
     format = "{}";
     format-en = "EN";
@@ -18,10 +30,10 @@ in
     settings = {
       topBar = {
         position = "top"; # Waybar position (top|bottom|left|right)
-        height = 36; # Waybar height (to be removed for auto height)
+        height = barHeight;
         exclusive = true;
         # "width": 1280 # Waybar width
-        spacing = 4; # Gaps between modules (4px)
+        spacing = 8;
         fixed-center = false;
         # Choose the order of the modules
         modules-left = [
@@ -34,22 +46,29 @@ in
           "niri/window"
         ];
         modules-right = [
-          "idle_inhibitor"
-          "pulseaudio"
-          "network"
-          "power-profiles-daemon"
-          "cpu"
-          "memory"
-          "temperature"
-          #"keyboard-state"
-          "battery"
-          "clock"
-          "tray"
-          "hyprland/language"
-          "niri/language"
-          #"custom/power"
-          "custom/notification"
+          "group/system"
+          "custom/clock"
+          "group/indicators"
         ];
+        "group/system" = {
+          orientation = "horizontal";
+          modules = [
+            "group/audio"
+            "power-profiles-daemon"
+            "cpu"
+            "memory"
+            "battery"
+          ];
+        };
+        "group/indicators" = {
+          orientation = "horizontal";
+          modules = [
+            "tray"
+            "hyprland/language"
+            "niri/language"
+            "custom/notification"
+          ];
+        };
         keyboard-state = {
           numlock = true;
           capslock = true;
@@ -59,52 +78,56 @@ in
             unlocked = " ";
           };
         };
-        idle_inhibitor = {
-          format = "{icon}";
-          format-icons = {
-            activated = "";
-            deactivated = "";
-          };
-        };
         tray = {
           icon-size = 28;
           spacing = 10;
         };
-        clock = {
-          # "timezone": "America/New_York"
-          tooltip-format = "<big>{:%Y %B}</big>\n<tt><small>{calendar}</small></tt>";
-          format-alt = "{:%Y-%m-%d}";
+        "custom/clock" = {
+          exec = "${calendar} clock";
+          on-click = "${calendar} popup ${toString barHeight}";
+          on-click-right = "${calendar} year";
+          tooltip = false;
+          escape = true;
+          exec-on-event = false;
+          restart-interval = 5;
         };
         cpu = {
-          format = "{usage}% ";
-          tooltip = false;
+          format = "{icon}";
+          format-icons = [
+            "󰾆"
+            "󰾅"
+            "󰓅"
+          ];
+          tooltip-format = "CPU {usage}%";
         };
         memory = {
-          format = "{}% ";
-        };
-        temperature = {
-          # "thermal-zone": 2
-          # "hwmon-path": "/sys/class/hwmon/hwmon2/temp1_input"
-          critical-threshold = 80;
-          # "format-critical": "{temperatureC}°C {icon}"
-          format = "{temperatureC}°C {icon}";
+          format = "{icon}";
           format-icons = [
-            ""
-            ""
-            ""
+            "󰪞"
+            "󰪟"
+            "󰪠"
+            "󰪡"
+            "󰪢"
+            "󰪣"
+            "󰪤"
+            "󰪥"
           ];
+          tooltip-format = "RAM {percentage}%";
         };
         battery = {
+          cursor = false;
+          on-click-release = closePopup;
           states = {
             # "good": 95
             warning = 30;
             critical = 15;
           };
-          format = "{capacity}%{icon}";
-          format-full = "Full{icon}";
-          format-charging = "{capacity}%󱐋{icon}";
-          format-plugged = "{capacity}% ";
+          format = "{icon}";
+          full-at-plugged = true;
+          format-charging = "󱐋{icon}";
+          format-plugged = " {icon}";
           format-alt = "{time} {icon}";
+          tooltip-format = "{capacity}% · {timeTo}";
           # "format-good": "" # An empty format will hide the module
           # "format-full": ""
           format-icons = [
@@ -116,6 +139,8 @@ in
           ];
         };
         power-profiles-daemon = {
+          on-click-release = closePopup;
+          on-click-right-release = closePopup;
           format = "{icon}";
           tooltip-format = "Power profile: {profile}\nDriver: {driver}";
           tooltip = true;
@@ -126,41 +151,47 @@ in
             power-saver = " ";
           };
         };
-        network = {
-          format-wifi = " {signalStrength}%";
-          tooltip-format-wifi = "{essid} 󱘖 {gwaddr}";
-
-          format-ethernet = "󰌘";
-          tooltip-format-ethernet = "{ifname} 󱘖 {gwaddr}";
-
-          format-linked = "󰌗";
-          tooltip-format-linked = "No address";
-
-          format-disconnected = "󰌙";
-          tooltip-format-disconnected = "Offline";
+        "group/audio" = {
+          orientation = "horizontal";
+          drawer = {
+            click-to-reveal = true;
+            # Expand to the left so the volume icon stays in place.
+            transition-left-to-right = false;
+          };
+          modules = [
+            "pulseaudio"
+            "pulseaudio/slider"
+          ];
         };
         pulseaudio = {
           # "scroll-step": 1 # % can be a float
-          format = "{volume}% {icon} {format_source}";
-          format-bluetooth = "{volume}% {icon}  {format_source}";
-          format-bluetooth-muted = " {icon}  {format_source}";
-          format-muted = " {format_source}";
-          format-source = "{volume}% ";
-          format-source-muted = "";
-          format-icons = {
-            headphone = "";
-            hands-free = "󱡏";
-            headset = "󰋎";
-            phone = "";
-            portable = "";
-            car = "";
-            default = [
-              ""
-              ""
-              ""
-            ];
-          };
-          on-click = "pavucontrol";
+          format = "{icon}";
+          format-bluetooth = "{icon} ";
+          format-bluetooth-muted = "{icon} ";
+          tooltip-format = "{desc} · {volume}%";
+          format-icons =
+            lib.concatMapAttrs
+              (port: prefix: {
+                ${port} = map (icon: "${prefix}${icon}") [
+                  ""
+                  ""
+                  ""
+                ];
+                "${port}-muted" = "${prefix}";
+              })
+              {
+                default = "";
+                headphone = " ";
+                hands-free = "󱡏 ";
+                headset = "󰋎 ";
+                phone = " ";
+                portable = " ";
+                car = " ";
+              };
+          # Leave the press event to the group's click-to-reveal drawer.
+          on-click-release = closePopup;
+          on-click-middle = afterPopup "${lib.getExe' pkgs.pulseaudio "pactl"} set-sink-mute @DEFAULT_SINK@ toggle";
+          on-click-right = afterPopup (lib.getExe pkgs.pavucontrol);
         };
         # TODO(Shvedov)
         # "custom/media" = {
@@ -188,29 +219,32 @@ in
         #  };
         #};
         "hyprland/workspaces" = workspaces;
-        "niri/workspaces" = workspaces;
+        "niri/workspaces" = workspaces // {
+          all-outputs = false;
+        };
+        "niri/window".separate-outputs = true;
 
         "hyprland/language" = language;
         "niri/language" = language;
 
         "custom/notification" = {
           tooltip = false;
-          format = "{icon}  ";
+          format = "{icon}";
           format-icons = {
-            notification = "<span foreground='red'><sup></sup></span>";
+            notification = "";
             none = "";
-            dnd-notification = "<span foreground='red'><sup></sup></span>";
+            dnd-notification = "";
             dnd-none = "";
-            inhibited-notification = "<span foreground='red'><sup></sup></span>";
+            inhibited-notification = "";
             inhibited-none = "";
-            dnd-inhibited-notification = "<span foreground='red'><sup></sup></span>";
+            dnd-inhibited-notification = "";
             dnd-inhibited-none = "";
           };
           return-type = "json";
           exec-if = "which swaync-client";
           exec = "swaync-client -swb";
-          on-click = "swaync-client -t -sw";
-          on-click-right = "swaync-client -d -sw";
+          on-click = afterPopup "swaync-client -t -sw";
+          on-click-right = afterPopup "swaync-client -d -sw";
           escape = true;
         };
       };

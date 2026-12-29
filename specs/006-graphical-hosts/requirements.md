@@ -70,3 +70,76 @@ Linux system.
 - WHEN a desktop capability depends on an OS-level service or permission
 - THEN that prerequisite is identified for the HM host
 - AND missing prerequisites are reported as limits of the HM environment
+
+## REQ-004: Provide a statusbar on graphical hosts
+
+A graphical host must provide a statusbar for its primary user.
+
+### Scenario: A graphical session provides a statusbar
+
+- WHEN the primary user uses a graphical session on a graphical host
+- THEN a statusbar is available in that session
+
+### Scenario: Linear workspace pagers per monitor
+
+- GIVEN the desktop uses a linear workspace structure
+- WHEN the primary user uses its graphical session
+- THEN each monitor's statusbar shows a linear pager of its workspaces
+- AND the pager follows their workspace order
+- AND each pager visually identifies its monitor's active workspace
+- AND workspaces requesting attention are visibly marked without taking focus
+
+### Scenario: Window titles per monitor
+
+- WHEN the primary user focuses a window on a monitor
+- THEN that monitor's statusbar displays the window's title
+- AND a monitor without focus displays the title of its last active window
+
+### Scenario: Battery charge and charger connection on laptops
+
+- WHEN the primary user uses a graphical session on a laptop
+- THEN the statusbar displays the battery charge level
+- AND it indicates whether the charger is connected
+
+### Scenario: Localized date, time and calendars
+
+- WHEN the primary user uses a graphical session
+- THEN the statusbar displays the current date and time
+- AND a calendar can show the previous, current and next months together
+- AND the user can open a full calendar from the statusbar
+- AND all these displays follow the user's language and regional formats
+
+### Scenario: Audio devices and controls
+
+- WHEN the primary user uses a graphical session
+- THEN the statusbar displays the connection status of audio devices
+- AND the user can open a volume control panel from the statusbar
+- AND the user can open a full audio system manager from the statusbar
+
+### Scenario: Network connection and controls
+
+- WHEN the primary user uses a graphical session
+- THEN the statusbar displays the network connection status
+- AND the user can open a network management center from the statusbar
+
+### Scenario: CPU and memory usage
+
+- WHEN the primary user uses a graphical session
+- THEN the statusbar displays the current CPU load
+- AND it displays the current RAM usage
+
+### Scenario: Current keyboard layout
+
+- WHEN the primary user uses a graphical session
+- THEN the statusbar shows the active keyboard layout
+- AND the indicator updates when the layout changes
+
+### Scenario: Notification system status
+
+- WHEN the primary user uses a graphical session
+- THEN the statusbar shows the current status of the notification system
+
+### Scenario: Application tray icons
+
+- WHEN an application provides a system tray icon
+- THEN the statusbar displays that icon in its system tray
