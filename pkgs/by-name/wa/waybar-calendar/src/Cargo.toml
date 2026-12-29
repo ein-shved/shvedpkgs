@@ -1,0 +1,12 @@
+[package]
+name = "waybar-calendar"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+anyhow = "1.0"
+clap = { version = "4.5", features = ["derive"] }
+gtk = "0.18"
+gtk-layer-shell = { version = "0.8", features = ["v0_6"] }
+libc = "0.2"
+regex = "1"
